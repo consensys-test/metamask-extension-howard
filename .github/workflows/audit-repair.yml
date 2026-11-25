@@ -194,6 +194,8 @@ jobs:
         env:
           RUN_ID: ${{ steps.run.outputs.run-id }}
           ATTEMPT: ${{ steps.run.outputs.attempt }}
+          # TEMPORARY (2/3): the AUDIT_AUTOFIX_PAT fallback here and on the github-token line below;
+          # same removal as (1/3).
           HAS_TOKEN: ${{ steps.rerun-token.outputs.token != '' || secrets.AUDIT_AUTOFIX_PAT != '' }}
         with:
           github-token: ${{ steps.rerun-token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
@@ -405,8 +407,8 @@ jobs:
         id: push
         if: ${{ steps.changes.outputs.changed == 'true' && env.DRY_RUN != 'true' }}
         env:
-          # The fork test uses a PAT; the real repository uses the exchanged token. A push with
-          # the default token would not start CI again.
+          # TEMPORARY (3/3): the AUDIT_AUTOFIX_PAT fallback; same removal as (1/3). A push with the
+          # default token would not start CI again, so upstream relies on the exchanged token.
           GH_TOKEN: ${{ steps.token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
           HEAD_BRANCH: ${{ steps.run.outputs.head-branch }}
           RUN_ID: ${{ steps.run.outputs.run-id }}

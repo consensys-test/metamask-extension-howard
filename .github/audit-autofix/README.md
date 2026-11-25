@@ -34,7 +34,6 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 | `SLACK_BOT_TOKEN`          | The audit's Slack post and the thread replies                                              |
 | `vars.SLACK_AUDIT_CHANNEL` | Optional channel override. Without it only this repository posts, to `#metamask-extension` |
 | `vars.TOKEN_EXCHANGE_URL`  | Token exchange for the GitHub App token that pushes and reruns                             |
-| `AUDIT_AUTOFIX_PAT`        | Forks only, used instead of the App token                                                  |
 
 ## Safety
 
