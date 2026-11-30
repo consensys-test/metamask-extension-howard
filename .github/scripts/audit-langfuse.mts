@@ -9,8 +9,8 @@ import {
   parseClaudeRun,
 } from './shared/audit-langfuse.mts';
 
-// The host is fixed so a stray variable cannot send keys elsewhere; it is the one the analyzer uses.
-const HOST = 'https://langfuse.svc.consensys.info';
+// The host is fixed so a stray variable cannot send keys elsewhere; the agent bots use it too.
+const HOST = 'https://langfuse.metamask.tools';
 
 async function main(): Promise<void> {
   const publicKey = process.env.AI_ANALYZER_LANGFUSE_PUBLIC_KEY;
