@@ -266,7 +266,8 @@ jobs:
           "
           yarn lint:json:fix
           yarn install --immutable --mode=skip-build
-          yarn dedupe --check
+          # The agent sometimes leaves the lockfile un-deduped; the churn guard below still flags packages dedupe moved.
+          yarn dedupe --check || (yarn dedupe --mode=skip-build && yarn dedupe --check)
 
       - name: Smoke-test the lint and dependency tooling
         if: ${{ steps.gate.outputs.changed == 'true' }}
