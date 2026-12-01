@@ -7,7 +7,7 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 1. `repository-health-checks.yml` audits `main` against the last good baseline and opens a tracking issue for new advisories. It then starts the autofix workflow, and posts to Slack.
 2. `audit-autofix.yml` runs a sandboxed agent (Claude Code through LiteLLM) that edits only the dependency files. Scripts in `.github/scripts` check the result (churn guard, install, tooling smoke test, a re-audit) and write the PR body. It pushes the `audit-autofix` branch and opens a draft PR. While that PR is open, later runs add a commit to it and rewrite its description for the whole PR.
 3. `audit-repair.yml` runs after each `Main` run on `audit-autofix`. A first failure of test jobs is rerun once. Other failures get a deterministic repair (allow-scripts, dedupe, LavaMoat policy) or an agent repair, at most `REPAIR_CAP` rounds (3). A comment on the PR shows the rounds, the outcome and the LLM spend. It stops with `needs-human` when it cannot explain a failure.
-4. The workflows reply in the Slack thread of the audit's post for the newest issue the PR covers: PR opened or updated, Main passing, or the loop stopped. A stopped loop pings `@metamask-extension-platform`.
+4. The workflows reply in the Slack thread of the audit's post for the newest issue the PR covers: PR opened or updated, Main passing, or the loop stopped. A stopped loop pings `@metamask-extension-platform` (forks write the plain handle without pinging).
 
 ## Triggers
 
