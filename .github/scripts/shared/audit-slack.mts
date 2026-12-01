@@ -42,6 +42,8 @@ export type ReplyInput = {
   /** The repair outcome, for a stopped loop. */
   outcome?: string;
   statusUrl?: string;
+  /** Slack text that pings the people who must act, used only when the loop stopped. */
+  mention?: string;
 };
 
 /** Links and a state only; nothing from the agent or the logs goes to Slack. */
@@ -53,9 +55,37 @@ export function buildReply(input: ReplyInput): string {
       return `:wrench: The audit autofix prepared draft PR ${pr} for these advisories. A human reviews and merges.${status}`;
     case 'done':
       return `:white_check_mark: Main passes on autofix PR ${pr}. It is ready for a human to review.${status}`;
-    default:
-      return `:warning: The audit autofix stopped on PR ${pr} (${input.outcome ?? 'unknown'}). A human is needed.${status}`;
+    default: {
+      const mention = input.mention ? `${input.mention} ` : '';
+      return `:warning: ${mention}The audit autofix stopped on PR ${pr} (${input.outcome ?? 'unknown'}). A human is needed.${status}`;
+    }
   }
+}
+
+/**
+ * Slack pings a user group only through its ID, so look the ID up by handle. Falls back to the
+ * plain handle, which shows the name without notifying anyone.
+ */
+export async function groupMention(
+  token: string,
+  handle: string,
+): Promise<string> {
+  try {
+    const response = await fetch('https://slack.com/api/usergroups.list', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const body = (await response.json()) as {
+      ok: boolean;
+      usergroups?: { id: string; handle: string }[];
+    };
+    const group = body.usergroups?.find((entry) => entry.handle === handle);
+    if (group) {
+      return `<!subteam^${group.id}>`;
+    }
+  } catch {
+    // Fall through to the plain handle.
+  }
+  return `@${handle}`;
 }
 
 export type SlackPostResult = {

@@ -7,6 +7,7 @@ import { ghApi } from './shared/gh-api.mts';
 import { mentionedIssues } from './shared/audit-autofix.mts';
 import {
   buildReply,
+  groupMention,
   newestThread,
   postSlackMessage,
 } from './shared/audit-slack.mts';
@@ -62,12 +63,17 @@ async function main(): Promise<void> {
     return;
   }
 
+  const kind = (argValue('--kind') ?? 'opened') as ReplyInput['kind'];
   const text = buildReply({
-    kind: (argValue('--kind') ?? 'opened') as ReplyInput['kind'],
+    kind,
     prNumber: pr.number,
     prUrl: pr.url,
     outcome: argValue('--outcome'),
     statusUrl: argValue('--status-url'),
+    mention:
+      kind === 'stopped'
+        ? await groupMention(token, 'metamask-extension-platform')
+        : undefined,
   });
   const result = await postSlackMessage(token, {
     channel: thread.channel,

@@ -58,4 +58,14 @@ describe('buildReply', () => {
       buildReply({ ...base, kind: 'stopped', outcome: 'needs-human' }),
     ).toContain('(needs-human)');
   });
+
+  it('pings the mention only when the loop stops', () => {
+    const mention = '<!subteam^S123>';
+    expect(
+      buildReply({ ...base, kind: 'stopped', outcome: 'none', mention }),
+    ).toContain(`${mention} The audit autofix stopped`);
+    expect(buildReply({ ...base, kind: 'done', mention })).not.toContain(
+      mention,
+    );
+  });
 });
