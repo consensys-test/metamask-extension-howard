@@ -48,7 +48,13 @@ export function computeCloses(
   issues: IssueInput[],
   remainingAdvisories: ParsedAdvisory[],
 ): CloseDecision[] {
-  const remainingKeys = new Set(remainingAdvisories.map(advisoryIdentityKey));
+  // An issue line without a URL is keyed by title, so every remaining advisory also gets its title key.
+  const remainingKeys = new Set(
+    remainingAdvisories.flatMap((advisory) => [
+      advisoryIdentityKey(advisory),
+      advisoryIdentityKey({ ...advisory, id: null, url: '' }),
+    ]),
+  );
 
   return issues.map(({ number, body }) => {
     const refs = parseIssueAdvisories(body);

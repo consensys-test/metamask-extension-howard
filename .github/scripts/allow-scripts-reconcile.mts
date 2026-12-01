@@ -5,21 +5,13 @@
 //
 // Usage: yarn tsx .github/scripts/allow-scripts-reconcile.mts --base <package.json> --auto <package.json> --before <yarn.lock> --after <yarn.lock> [--out <file>]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { argValue } from './shared/cli.mts';
+import { argValue, requiredArg } from './shared/cli.mts';
 import { computeChurn, parseLockfile } from './shared/lockfile-churn.mts';
 import {
   reconcileAllowScripts,
   type AllowScripts,
   type AllowScriptsChange,
 } from './shared/allow-scripts-reconcile.mts';
-
-function required(name: string): string {
-  const value = argValue(name);
-  if (!value) {
-    throw new Error(`Missing ${name}`);
-  }
-  return value;
-}
 
 const readAllowScripts = (file: string): AllowScripts =>
   (
@@ -34,16 +26,16 @@ const describe = ({ key, before, after }: AllowScriptsChange) =>
 function main(): void {
   const changedPackages = new Set(
     computeChurn({
-      before: parseLockfile(readFileSync(required('--before'), 'utf8')),
-      after: parseLockfile(readFileSync(required('--after'), 'utf8')),
+      before: parseLockfile(readFileSync(requiredArg('--before'), 'utf8')),
+      after: parseLockfile(readFileSync(requiredArg('--after'), 'utf8')),
       targets: new Set(),
       rootDependencies: {},
     }).map(({ name }) => name),
   );
 
   const { reconciled, related, unrelated } = reconcileAllowScripts({
-    base: readAllowScripts(required('--base')),
-    auto: readAllowScripts(required('--auto')),
+    base: readAllowScripts(requiredArg('--base')),
+    auto: readAllowScripts(requiredArg('--auto')),
     changedPackages,
   });
 

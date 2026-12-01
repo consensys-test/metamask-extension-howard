@@ -15,7 +15,7 @@
 //     --base-package <file> --base-lock <file> [--out-dir .tmp/audit-autofix/repair]
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { argValue } from './shared/cli.mts';
+import { argValue, requiredArg } from './shared/cli.mts';
 import { ghApi } from './shared/gh-api.mts';
 import {
   classifyJob,
@@ -49,7 +49,7 @@ function failedJobs(repo: string, runId: string, attempt: string): FailedJob[] {
     .filter(Boolean);
   return lines
     .map((line) => JSON.parse(line) as ApiJob)
-    .filter((job) => job.conclusion === 'failure')
+    .filter((job) => ['failure', 'timed_out'].includes(job.conclusion ?? ''))
     .map((job) => ({
       id: job.id,
       name: job.name,
@@ -81,18 +81,10 @@ function fetchLog(repo: string, job: FailedJob): string | undefined {
   }
 }
 
-function required(name: string): string {
-  const value = argValue(name);
-  if (!value) {
-    throw new Error(`Missing ${name}`);
-  }
-  return value;
-}
-
 function plan(): void {
-  const repo = required('--repo');
+  const repo = requiredArg('--repo');
   const runAttempt = argValue('--attempt') ?? '1';
-  const failures = failedJobs(repo, required('--run-id'), runAttempt);
+  const failures = failedJobs(repo, requiredArg('--run-id'), runAttempt);
   const result = decideRepair({
     failures,
     repairsSoFar: Number(argValue('--repairs') ?? 0),
@@ -115,11 +107,11 @@ const LOG_PRIORITY: FailureKind[] = [
 ];
 
 function prepare(): void {
-  const repo = required('--repo');
+  const repo = requiredArg('--repo');
   const outDir = argValue('--out-dir') ?? '.tmp/audit-autofix/repair';
   const agentDir = dirname(outDir);
   const { failures, plan: repairPlan } = JSON.parse(
-    readFileSync(required('--plan'), 'utf8'),
+    readFileSync(requiredArg('--plan'), 'utf8'),
   ) as { failures: FailedJob[]; plan: RepairPlan };
   mkdirSync(outDir, { recursive: true });
 
@@ -157,8 +149,8 @@ function prepare(): void {
   );
   writeFileSync(`${outDir}/failure.log`, `${logs.join('\n\n')}\n`);
 
-  const basePackage = required('--base-package');
-  const baseLock = required('--base-lock');
+  const basePackage = requiredArg('--base-package');
+  const baseLock = requiredArg('--base-lock');
   const manifestChanges = packageJsonChanges(
     JSON.parse(readFileSync(basePackage, 'utf8')),
     JSON.parse(readFileSync('package.json', 'utf8')),
@@ -185,7 +177,7 @@ function prepare(): void {
 
 function history(): void {
   const { commits } = JSON.parse(
-    readFileSync(required('--compare'), 'utf8'),
+    readFileSync(requiredArg('--compare'), 'utf8'),
   ) as { commits: { commit: { message: string } }[] };
   const { repairs, previousSignature } = repairHistory(
     commits.map(({ commit }) => commit.message),

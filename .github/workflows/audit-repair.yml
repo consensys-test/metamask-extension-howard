@@ -79,8 +79,8 @@ jobs:
           case "$HEAD_BRANCH" in
             audit-autofix) ;;
             *)
-              # TEMPORARY (1/1): lets a dry run plan a failed fork test branch. Remove once an
-              # audit-autofix PR has been repaired by this workflow.
+              # TEMPORARY (dry-run guard 1/1): lets a dry run plan a failed fork test branch. Delete this
+              # exception once this workflow has repaired a real audit-autofix PR.
               if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || [ "$DRY_RUN" != true ]; then
                 echo "::error::Only a dry run may repair $HEAD_BRANCH"
                 exit 1
@@ -91,7 +91,8 @@ jobs:
       - name: Checkout and install the branch
         uses: MetaMask/action-checkout-and-setup@v3
         with:
-          # TEMPORARY (1/1): false while this workflow is developed. Set to true when the PR is opened.
+          # TEMPORARY (high-risk 2/2): false while this workflow is developed. Delete this line (the
+          # default is true) before the PR is merged; the same in audit-autofix.yml.
           is-high-risk-environment: false
           ref: ${{ steps.run.outputs.head-sha }}
           persist-credentials: false
@@ -189,13 +190,14 @@ jobs:
             actions: write
 
       - name: Rerun the failed jobs once
+        id: rerun
         if: ${{ steps.plan.outputs.action == 'retry' && env.DRY_RUN != 'true' }}
         uses: actions/github-script@v9
         env:
           RUN_ID: ${{ steps.run.outputs.run-id }}
           ATTEMPT: ${{ steps.run.outputs.attempt }}
-          # TEMPORARY (2/3): the AUDIT_AUTOFIX_PAT fallback here and on the github-token line below;
-          # same removal as (1/3).
+          # TEMPORARY (PAT 2/3): the AUDIT_AUTOFIX_PAT fallback here and on the github-token line below;
+          # same removal as PAT 1/3.
           HAS_TOKEN: ${{ steps.rerun-token.outputs.token != '' || secrets.AUDIT_AUTOFIX_PAT != '' }}
         with:
           github-token: ${{ steps.rerun-token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
@@ -377,8 +379,8 @@ jobs:
             git diff --stat
           fi
 
-      # The agent proves its own fix, but only this step is trusted: it runs the failing check
-      # itself on the final tree, and a failure stops the push.
+      # The agent proves its own fix, but only this step is trusted. It re-runs the lint check on the
+      # final tree and a failure stops the push; other repair kinds rely on Main running again.
       - name: Prove the lint fix
         id: prove
         if: ${{ steps.changes.outputs.changed == 'true' && steps.plan.outputs.action == 'llm' && (contains(fromJSON(steps.inputs.outputs.kinds), 'lint-heap') || contains(fromJSON(steps.inputs.outputs.kinds), 'lint')) }}
@@ -407,8 +409,8 @@ jobs:
         id: push
         if: ${{ steps.changes.outputs.changed == 'true' && env.DRY_RUN != 'true' }}
         env:
-          # TEMPORARY (3/3): the AUDIT_AUTOFIX_PAT fallback; same removal as (1/3). A push with the
-          # default token would not start CI again, so upstream relies on the exchanged token.
+          # TEMPORARY (PAT 3/3): the AUDIT_AUTOFIX_PAT fallback; same removal as PAT 1/3. A push with
+          # the default token would not start CI again, so upstream relies on the exchanged token.
           GH_TOKEN: ${{ steps.token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
           HEAD_BRANCH: ${{ steps.run.outputs.head-branch }}
           RUN_ID: ${{ steps.run.outputs.run-id }}
@@ -441,6 +443,7 @@ jobs:
           VERIFY: ${{ steps.changes.outcome }}
           PROVE: ${{ steps.prove.outcome }}
           PUSH: ${{ steps.push.outcome }}
+          RERUN: ${{ steps.rerun.outcome }}
         run: |
           outcome=unfinished
           if [ "$PUSH" = success ]; then
@@ -452,7 +455,8 @@ jobs:
           elif [ "$AGENT" = failure ]; then outcome=agent-failed
           elif [ "$CHANGED" = false ]; then outcome=no-change
           elif [ "$CHANGED" = true ] && [ "$DRY_RUN" = true ]; then outcome=dry-run
-          elif [ "$ACTION" = needs-human ] || [ "$ACTION" = none ] || [ "$ACTION" = retry ]; then outcome="$ACTION"
+          elif [ "$ACTION" = needs-human ] || [ "$ACTION" = none ]; then outcome="$ACTION"
+          elif [ "$ACTION" = retry ] && [ "$RERUN" = success ]; then outcome=retry
           fi
           echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
 

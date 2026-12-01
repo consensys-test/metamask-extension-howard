@@ -16,6 +16,7 @@ import {
   writeStepSummary,
 } from './shared/audit-utils.mts';
 import { dispatchAutofix } from './shared/audit-autofix-dispatch.mts';
+import { AUDIT_ISSUE_TITLE_PREFIX } from './shared/audit-autofix.mts';
 import { postSlackMessage, slackMarker } from './shared/audit-slack.mts';
 import type { SlackThread } from './shared/audit-slack.mts';
 import { ghApi } from './shared/gh-api.mts';
@@ -602,7 +603,7 @@ function maybeCreateIssue(
     .digest('hex')
     .slice(0, 10);
 
-  const title = `Yarn Audit: new or newly blocking advisories on main (${contentKey})`;
+  const title = `${AUDIT_ISSUE_TITLE_PREFIX} (${contentKey})`;
 
   // Search for existing issue with same title.
   try {
