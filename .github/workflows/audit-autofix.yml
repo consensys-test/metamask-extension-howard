@@ -128,40 +128,11 @@ jobs:
         if: ${{ steps.select.outputs.has-work == 'true' }}
         run: yarn tsx .github/scripts/audit-consumers.mts --audit "$WORK_DIR/audit-before.json" --out "$WORK_DIR/consumers.md"
 
-      - name: Install bubblewrap, socat and a narrow AppArmor profile
+      - name: Set up the Claude Code sandbox
         if: ${{ steps.select.outputs.has-work == 'true' }}
-        run: |
-          sudo apt-get install -y bubblewrap socat
-          # 26.04 ships a stock bwrap profile whose restricted child blocks the nested user
-          # namespace that Claude Code's seccomp helper needs, so replace it.
-          if [ -f /etc/apparmor.d/bwrap-userns-restrict ]; then
-            sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
-            sudo rm /etc/apparmor.d/bwrap-userns-restrict
-          fi
-          sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
-          abi <abi/4.0>,
-          include <tunables/global>
-
-          profile bwrap /usr/bin/bwrap flags=(unconfined) {
-            userns,
-            include if exists <local/bwrap>
-          }
-          EOF
-          sudo apparmor_parser -r /etc/apparmor.d/bwrap
-          bwrap --ro-bind / / --unshare-user --dev /dev unshare -U true
-          npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
-          claude --version
-
-      # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 hides the key from the sandbox but also makes
-      # package.json and yarn.lock read-only there. Instead the key lives in a file that
-      # only apiKeyHelper (run by Claude outside the sandbox) can read.
-      - name: Write the gateway key file
-        if: ${{ steps.select.outputs.has-work == 'true' }}
-        env:
-          GATEWAY_KEY: ${{ secrets.AI_ANALYZER_LITELLM_KEY }}
-        run: |
-          install -m 600 /dev/null "$RUNNER_TEMP/gateway-key"
-          printf '%s' "$GATEWAY_KEY" > "$RUNNER_TEMP/gateway-key"
+        uses: ./.github/actions/claude-sandbox-setup
+        with:
+          gateway-key: ${{ secrets.AI_ANALYZER_LITELLM_KEY }}
 
       - name: Run the agent in the Claude Code sandbox
         id: agent
@@ -169,30 +140,11 @@ jobs:
         timeout-minutes: 40
         # The gate below decides whether a timed-out or failed run produced anything usable.
         continue-on-error: true
-        env:
-          ANTHROPIC_BASE_URL: ${{ env.LITELLM_BASE_URL }}
-          BASH_DEFAULT_TIMEOUT_MS: '1800000'
-          BASH_MAX_TIMEOUT_MS: '1800000'
-        run: |
-          mkdir -p ~/.cache ~/.yarn ~/.npm ~/.config ~/.ssh ~/agent-bin
-          # Yarn ignores the standard proxy variables, so the sandbox needs this wrapper.
-          real_yarn=$(command -v yarn)
-          # shellcheck disable=SC2016 # the wrapper must keep ${...} literal until it runs
-          printf '#!/usr/bin/env bash\nexport YARN_HTTP_PROXY="${YARN_HTTP_PROXY:-$HTTP_PROXY}" YARN_HTTPS_PROXY="${YARN_HTTPS_PROXY:-$HTTPS_PROXY}"\nexec %s "$@"\n' "$real_yarn" > ~/agent-bin/yarn
-          chmod +x ~/agent-bin/yarn
-          settings=$(jq -nc --arg ws "$GITHUB_WORKSPACE" --arg tmp "$RUNNER_TEMP" --arg ssh "$HOME/.ssh" --arg key "$RUNNER_TEMP/gateway-key" '{apiKeyHelper: ("cat " + $key), showThinkingSummaries: true, sandbox: {enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: true, filesystem: {denyRead: [$key], denyWrite: [$tmp, $ssh], allowWrite: [$ws, "~/.cache", "~/.yarn", "~/.npm", "~/.config"]}, network: {allowedDomains: ["registry.npmjs.org", "registry.yarnpkg.com", "repo.yarnpkg.com", "github.com", "codeload.github.com"]}}}')
-          # The pipe prints thinking, messages and commands to the live log; the transcript keeps everything.
-          set +e
-          PATH="$HOME/agent-bin:$PATH" claude -p "$(cat .github/audit-autofix/prompt.md)" \
-            --model "$MODEL" --settings "$settings" \
-            --allowedTools 'Bash,Read,Edit,Write,Glob,Grep' \
-            --max-turns 120 --output-format stream-json --verbose \
-            | tee "$WORK_DIR/claude-transcript.jsonl" \
-            | jq -R --unbuffered -r -f .github/audit-autofix/progress.jq
-          code=${PIPESTATUS[0]}
-          set -e
-          jq -c 'select(.type == "result")' "$WORK_DIR/claude-transcript.jsonl" | tail -n 1 > "$WORK_DIR/claude-run.json"
-          exit "$code"
+        uses: ./.github/actions/claude-sandbox-run
+        with:
+          prompt-file: .github/audit-autofix/prompt.md
+          progress-file: .github/audit-autofix/progress.jq
+          timeout: 38m
 
       - name: Record the agent outcome
         if: ${{ always() && steps.select.outputs.has-work == 'true' }}

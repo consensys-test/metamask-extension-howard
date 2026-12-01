@@ -21,6 +21,8 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `.github/workflows/audit-autofix.yml`                               | Triage and fix job, then the publish job (push, PR, Slack reply)  |
 | `.github/workflows/audit-repair.yml`                                | Repair loop and the status comment                                |
+| `.github/actions/claude-sandbox-setup`                              | Installs Claude Code, its sandbox and the gateway key file        |
+| `.github/actions/claude-sandbox-run`                                | Runs one prompt in the sandbox; shared by the fix and the repair  |
 | `.github/audit-autofix/prompt.md`                                   | Agent prompt for the fix                                          |
 | `.github/audit-autofix/repair-prompt.md`                            | Agent prompt for a repair                                         |
 | `.github/audit-autofix/progress.jq`                                 | Filter that prints the agent's progress to the log                |

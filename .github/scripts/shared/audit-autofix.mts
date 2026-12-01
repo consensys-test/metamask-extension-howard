@@ -142,7 +142,7 @@ export function buildPrBody(input: PrBodyInput): string {
     '',
     spendLine(input.costUsd, runUrls.length),
     '',
-    stripClosingKeywords(input.report).trim(),
+    fitReport(input.report),
     '',
     '### Evidence from the workflow',
     '',
@@ -173,7 +173,7 @@ export function buildPrSection(input: PrBodyInput): string {
     '',
     spendLine(input.costUsd),
     '',
-    stripClosingKeywords(input.report).trim(),
+    fitReport(input.report),
     '',
     ...evidenceLines(input),
     '',
@@ -251,40 +251,45 @@ export function selectIssues(
 }
 
 // GitHub rejects a pull request description over 65,536 characters; stay well under it.
-
 export const BODY_LIMIT = 60_000;
 
+// The agent's report is the only unbounded part, so it is cut first; the evidence, the changelog
+// line and the Closes lines that follow it stay whole.
+const REPORT_LIMIT = 40_000;
+
 const CUT_NOTE =
-  '\n\n… (cut to fit the description limit; the workflow run summary has the full text)';
+  "\n\n… (cut to fit the description limit; the full report is in the workflow run's `audit-autofix` artifact)";
 
-/** The text itself, or its start plus a note when it would not fit. */
+/** The start of the text, ended at a line break so no line or table row is left half written, plus a note. */
+function cutAtLine(text: string, limit: number): string {
+  const kept = text.slice(0, Math.max(0, limit - CUT_NOTE.length));
+  const end = kept.lastIndexOf('\n');
+  return `${end > 0 ? kept.slice(0, end) : kept}${CUT_NOTE}`;
+}
 
+function fitReport(report: string): string {
+  const text = stripClosingKeywords(report).trim();
+  return text.length <= REPORT_LIMIT ? text : cutAtLine(text, REPORT_LIMIT);
+}
+
+/** The text itself, or its start plus a note when it would not fit. Last resort after fitReport. */
 export function fitBody(text: string, limit = BODY_LIMIT): string {
-  return text.length <= limit
-    ? text
-    : `${text.slice(0, limit - CUT_NOTE.length)}${CUT_NOTE}`;
+  return text.length <= limit ? text : cutAtLine(text, limit);
 }
 
 /** The current description plus a new section, cutting the section so the total fits. */
-
 export function appendSection(
   current: string,
-
   section: string,
-
   limit = BODY_LIMIT,
 ): string {
   const head = `${current.trimEnd()}\n\n---\n\n`;
-
   const room = limit - head.length;
-
   if (section.length <= room) {
     return `${head}${section}`;
   }
-
   // The current text alone may leave no room; then it stays as it is.
-
   return room > CUT_NOTE.length
-    ? `${head}${section.slice(0, room - CUT_NOTE.length)}${CUT_NOTE}`
+    ? `${head}${cutAtLine(section, room)}`
     : current;
 }
