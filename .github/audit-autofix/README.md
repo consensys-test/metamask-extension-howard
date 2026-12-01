@@ -13,7 +13,7 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 
 - The audit starts a run when it creates a new tracking issue.
 - A daily sweep at 08:00 UTC picks up issues that arrived while another autofix PR was open.
-- Manual: run **Audit autofix** with `issues` (numbers, or `open`). `dry-run` defaults to on and does everything except push and open the PR.
+- Manual: run **Audit autofix** with `issues` (numbers, or `open`). Numbers limit the fix to the advisories those issues name; `open` fixes every advisory. `dry-run` defaults to on and does everything except push and open the PR.
 
 ## Files
 

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       issues:
-        description: 'Issue numbers (comma-separated) or "open"'
+        description: 'Issue numbers (comma-separated), which limits the fix to their advisories, or "open" for every advisory'
         default: open
         type: string
       dry-run:
