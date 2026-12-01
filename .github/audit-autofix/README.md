@@ -19,7 +19,7 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 
 | Path                                                                | Purpose                                                           |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `.github/workflows/audit-autofix.yml`                               | Triage and fix job, then the Slack reply                          |
+| `.github/workflows/audit-autofix.yml`                               | Triage and fix job, then the publish job (push, PR, Slack reply)  |
 | `.github/workflows/audit-repair.yml`                                | Repair loop and the status comment                                |
 | `.github/audit-autofix/prompt.md`                                   | Agent prompt for the fix                                          |
 | `.github/audit-autofix/repair-prompt.md`                            | Agent prompt for a repair                                         |
@@ -38,6 +38,6 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 ## Safety
 
 - The agent runs in a sandbox with the workflow's network limited to the package registries and GitHub. Its gateway key is readable only by the helper outside the sandbox.
-- The Slack and report jobs run separately from the agent, on a checkout of the default branch. The push token is an exchanged, short-lived token fetched only after the agent has finished, in the same job (the agent's sandbox can write the workspace; a separate push job is the open hardening step).
+- No job that runs the agent holds a write token. The agent job hands over a patch and the PR text; a separate job on a checkout of the default branch applies the patch, checks the paths, pushes with an exchanged short-lived token and posts to Slack. The repair workflow works the same way.
 - A churn guard rejects dependency changes that no selected advisory explains, and a failing check the agent cannot prove it fixed is not pushed.
 - Nothing merges itself. Review the PR description for what changed and what was left for a person.

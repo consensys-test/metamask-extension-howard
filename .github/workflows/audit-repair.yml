@@ -52,7 +52,9 @@ jobs:
       run-id: ${{ steps.run.outputs.run-id }}
       repairs: ${{ steps.base.outputs.repairs }}
       outcome: ${{ steps.outcome.outputs.outcome }}
-      sha: ${{ steps.outcome.outputs.sha }}
+      head-sha: ${{ steps.run.outputs.head-sha }}
+      steps: ${{ steps.plan.outputs.steps }}
+      signature: ${{ steps.plan.outputs.signature }}
     steps:
       - name: Resolve the failed run
         id: run
@@ -370,6 +372,8 @@ jobs:
             echo "::error::Repair changed package.json outside the dependency sections"
             exit 1
           fi
+          # New patch files are untracked, so mark them before diffing; the report job applies this patch.
+          git ls-files --others --exclude-standard -z -- .yarn/patches lavamoat/webpack | xargs -0 -r git add -N --
           if git diff --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "::warning::The repair changed nothing."
@@ -396,43 +400,6 @@ jobs:
             .tmp/audit-autofix/
           if-no-files-found: ignore
 
-      - name: Get token
-        id: token
-        if: ${{ steps.changes.outputs.changed == 'true' && env.DRY_RUN != 'true' && github.repository == 'MetaMask/metamask-extension' && vars.TOKEN_EXCHANGE_URL != '' }}
-        uses: MetaMask/github-tools/.github/actions/get-token@v1
-        with:
-          token-exchange-url: ${{ vars.TOKEN_EXCHANGE_URL }}
-          permissions: |
-            contents: write
-
-      - name: Commit and push the repair
-        id: push
-        if: ${{ steps.changes.outputs.changed == 'true' && env.DRY_RUN != 'true' }}
-        env:
-          # TEMPORARY (PAT 3/3): the AUDIT_AUTOFIX_PAT fallback; same removal as PAT 1/3. A push with
-          # the default token would not start CI again, so upstream relies on the exchanged token.
-          GH_TOKEN: ${{ steps.token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
-          HEAD_BRANCH: ${{ steps.run.outputs.head-branch }}
-          RUN_ID: ${{ steps.run.outputs.run-id }}
-          STEPS: ${{ steps.plan.outputs.steps }}
-          SIGNATURE: ${{ steps.plan.outputs.signature }}
-          REPAIRS: ${{ steps.base.outputs.repairs }}
-        run: |
-          test -n "$GH_TOKEN"
-          echo "::add-mask::$GH_TOKEN"
-          case "$HEAD_BRANCH" in audit-autofix) ;; *) echo "::error::Refusing to push $HEAD_BRANCH"; exit 1 ;; esac
-          git config user.name 'MetaMask Bot'
-          git config user.email 'metamaskbot@users.noreply.github.com'
-          git add package.json yarn.lock .yarn/patches lavamoat/webpack
-          label=$(jq -r 'join(", ")' <<< "$STEPS")
-          git commit -m "bump: repair audit fix (${label:-agent repair})" \
-            -m "Repair-Round: $((REPAIRS + 1))" \
-            -m "Repair-Signature: $SIGNATURE" \
-            -m "Repair-Run: $RUN_ID"
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$HEAD_BRANCH"
-
       - name: Record what happened
         id: outcome
         if: ${{ always() }}
@@ -442,19 +409,16 @@ jobs:
           CHANGED: ${{ steps.changes.outputs.changed }}
           VERIFY: ${{ steps.changes.outcome }}
           PROVE: ${{ steps.prove.outcome }}
-          PUSH: ${{ steps.push.outcome }}
           RERUN: ${{ steps.rerun.outcome }}
         run: |
           outcome=unfinished
-          if [ "$PUSH" = success ]; then
-            outcome=pushed
-            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          elif [ "$PUSH" = failure ]; then outcome=push-failed
-          elif [ "$PROVE" = failure ]; then outcome=proof-failed
+          # `ready` means a patch waits for the report job to push; it pushes and settles the final outcome.
+          if [ "$PROVE" = failure ]; then outcome=proof-failed
           elif [ "$VERIFY" = failure ]; then outcome=verify-failed
           elif [ "$AGENT" = failure ]; then outcome=agent-failed
           elif [ "$CHANGED" = false ]; then outcome=no-change
           elif [ "$CHANGED" = true ] && [ "$DRY_RUN" = true ]; then outcome=dry-run
+          elif [ "$CHANGED" = true ]; then outcome=ready
           elif [ "$ACTION" = needs-human ] || [ "$ACTION" = none ]; then outcome="$ACTION"
           elif [ "$ACTION" = retry ] && [ "$RERUN" = success ]; then outcome=retry
           fi
@@ -504,18 +468,20 @@ jobs:
           BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: node .github/scripts/audit-slack-reply.mts --kind done --branch "$BRANCH" --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
-  # Its own job, so the token that can comment is never in the job that runs the agent.
+  # Its own job: no agent code runs here, so the token that can push and comment is never next to
+  # it. The repair job hands over a patch and an outcome; this job pushes it and reports.
   report:
-    name: Report on the PR
+    name: Push the repair and report
     needs: repair
     if: ${{ always() && needs.repair.result != 'skipped' && needs.repair.outputs.head-branch != '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
       actions: read
       issues: read
       pull-requests: write
+      id-token: write
     steps:
       - name: Checkout the trusted scripts
         uses: actions/checkout@v6
@@ -539,11 +505,95 @@ jobs:
           name: audit-repair
           path: .tmp/report-in
 
+      # The tree the patch was made against.
+      - name: Checkout the branch to commit onto
+        if: ${{ needs.repair.outputs.outcome == 'ready' }}
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.repair.outputs.head-sha }}
+          path: tree
+          persist-credentials: false
+
+      - name: Apply the patch
+        if: ${{ needs.repair.outputs.outcome == 'ready' }}
+        working-directory: tree
+        run: |
+          git apply --index "$GITHUB_WORKSPACE/.tmp/report-in/audit-repair/repair.patch"
+          # The repair job checked these too; check again where the token lives.
+          outside=$(git diff --cached --name-only | grep -Ev '^(package\.json|yarn\.lock)$|^(\.yarn/patches|lavamoat/webpack)/' || true)
+          if [ -n "$outside" ]; then
+            echo "::error::The patch touches paths outside the allowed set:"
+            echo "$outside"
+            exit 1
+          fi
+          # CI runs this package.json's scripts, so only the dependency sections may differ.
+          strip='del(.dependencies, .devDependencies, .resolutions, .lavamoat)'
+          if [ "$(git show HEAD:package.json | jq -S "$strip")" != "$(jq -S "$strip" package.json)" ]; then
+            echo "::error::The patch changed package.json outside the dependency sections"
+            exit 1
+          fi
+
+      - name: Get token
+        id: token
+        if: ${{ needs.repair.outputs.outcome == 'ready' && github.repository == 'MetaMask/metamask-extension' && vars.TOKEN_EXCHANGE_URL != '' }}
+        uses: MetaMask/github-tools/.github/actions/get-token@v1
+        with:
+          token-exchange-url: ${{ vars.TOKEN_EXCHANGE_URL }}
+          permissions: |
+            contents: write
+
+      - name: Commit and push the repair
+        id: push
+        if: ${{ needs.repair.outputs.outcome == 'ready' }}
+        working-directory: tree
+        env:
+          # TEMPORARY (PAT 3/3): the AUDIT_AUTOFIX_PAT fallback; same removal as PAT 1/3. A push with
+          # the default token would not start CI again, so upstream relies on the exchanged token.
+          GH_TOKEN: ${{ steps.token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
+          HEAD_BRANCH: ${{ needs.repair.outputs.head-branch }}
+          RUN_ID: ${{ needs.repair.outputs.run-id }}
+          STEPS: ${{ needs.repair.outputs.steps }}
+          SIGNATURE: ${{ needs.repair.outputs.signature }}
+          REPAIRS: ${{ needs.repair.outputs.repairs }}
+        run: |
+          test -n "$GH_TOKEN"
+          echo "::add-mask::$GH_TOKEN"
+          case "$HEAD_BRANCH" in audit-autofix) ;; *) echo "::error::Refusing to push $HEAD_BRANCH"; exit 1 ;; esac
+          git config user.name 'MetaMask Bot'
+          git config user.email 'metamaskbot@users.noreply.github.com'
+          label=$(jq -r 'join(", ")' <<< "$STEPS")
+          git commit -m "bump: repair audit fix (${label:-agent repair})" \
+            -m "Repair-Round: $((REPAIRS + 1))" \
+            -m "Repair-Signature: $SIGNATURE" \
+            -m "Repair-Run: $RUN_ID"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$HEAD_BRANCH"
+
+      - name: Settle the outcome
+        id: settle
+        if: ${{ always() }}
+        env:
+          OUTCOME: ${{ needs.repair.outputs.outcome }}
+          PUSH: ${{ steps.push.outcome }}
+        run: |
+          outcome="${OUTCOME:-unfinished}"
+          if [ "$outcome" = ready ]; then
+            if [ "$PUSH" = success ]; then
+              outcome=pushed
+              echo "sha=$(git -C tree rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            else
+              outcome=push-failed
+            fi
+          fi
+          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+
       - name: Post the status comment
+        if: ${{ always() }}
         env:
           GH_TOKEN: ${{ github.token }}
-          OUTCOME: ${{ needs.repair.outputs.outcome }}
-          SHA: ${{ needs.repair.outputs.sha }}
+          OUTCOME: ${{ steps.settle.outputs.outcome }}
+          SHA: ${{ steps.settle.outputs.sha }}
           BRANCH: ${{ needs.repair.outputs.head-branch }}
           RUN_ID: ${{ needs.repair.outputs.run-id }}
           REPAIRS: ${{ needs.repair.outputs.repairs }}
@@ -555,10 +605,10 @@ jobs:
           node .github/scripts/audit-repair-report.mts "${args[@]}"
 
       - name: Reply to the audit post
-        if: ${{ env.DRY_RUN != 'true' && contains(fromJSON('["needs-human","none","agent-failed","verify-failed","proof-failed","push-failed","no-change","unfinished"]'), needs.repair.outputs.outcome || 'unfinished') }}
+        if: ${{ always() && env.DRY_RUN != 'true' && contains(fromJSON('["needs-human","none","agent-failed","verify-failed","proof-failed","push-failed","no-change","unfinished"]'), steps.settle.outputs.outcome) }}
         env:
           GH_TOKEN: ${{ github.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           BRANCH: ${{ needs.repair.outputs.head-branch }}
-          OUTCOME: ${{ needs.repair.outputs.outcome }}
+          OUTCOME: ${{ steps.settle.outputs.outcome }}
         run: node .github/scripts/audit-slack-reply.mts --kind stopped --branch "$BRANCH" --outcome "${OUTCOME:-unfinished}" --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
