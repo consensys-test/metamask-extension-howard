@@ -225,6 +225,16 @@ export function sameBody(left: string, right: string): boolean {
   return normalize(left) === normalize(right);
 }
 
+/** The advisories an explicit issue list names, by advisory URL; the agent fixes only these. */
+export function advisoriesNamedBy<Advisory extends { url: string }>(
+  advisories: Advisory[],
+  issues: { body: string }[],
+): Advisory[] {
+  return advisories.filter(({ url }) =>
+    issues.some(({ body }) => body.includes(url)),
+  );
+}
+
 export type SelectableIssue = { number: number; title: string; body: string };
 
 export const AUDIT_ISSUE_TITLE_PREFIX =

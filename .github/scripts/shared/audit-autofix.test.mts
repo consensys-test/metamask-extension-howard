@@ -1,4 +1,5 @@
 import {
+  advisoriesNamedBy,
   appendSection,
   fitBody,
   buildPrBody,
@@ -309,5 +310,17 @@ describe('appendSection', () => {
 
   it('leaves the body alone when nothing fits', () => {
     expect(appendSection('z'.repeat(190), 'more', 200)).toBe('z'.repeat(190));
+  });
+});
+
+describe('advisoriesNamedBy', () => {
+  it('keeps only the advisories whose URL an issue body names', () => {
+    const advisories = [
+      { url: 'https://x/GHSA-1' },
+      { url: 'https://x/GHSA-2' },
+    ];
+    expect(
+      advisoriesNamedBy(advisories, [{ body: 'see https://x/GHSA-2 here' }]),
+    ).toStrictEqual([{ url: 'https://x/GHSA-2' }]);
   });
 });

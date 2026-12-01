@@ -27,6 +27,7 @@ import {
 import { argValue } from './shared/cli.mts';
 import { computeCloses } from './shared/audit-closes.mts';
 import {
+  advisoriesNamedBy,
   autofixRunIds,
   buildPrBody,
   buildPrSection,
@@ -138,6 +139,20 @@ async function select(): Promise<void> {
   );
 
   writeFileSync(`${DIR}/issues.json`, JSON.stringify(work, null, 2));
+  // Naming issues scopes the work to them; `open` leaves every advisory in scope.
+  const beforeFile = `${DIR}/audit-before.json`;
+  if (wanted.trim() !== 'open' && work.length > 0 && existsSync(beforeFile)) {
+    const all = JSON.parse(readFileSync(beforeFile, 'utf8')) as {
+      url: string;
+    }[];
+    const named = advisoriesNamedBy(all, work);
+    console.log(
+      `Scoped to the named issues: ${named.length} of ${all.length} advisories.`,
+    );
+    if (named.length > 0) {
+      writeFileSync(beforeFile, JSON.stringify(named, null, 2));
+    }
+  }
   setOutput('has-work', work.length > 0 ? 'true' : 'false');
   setOutput('reason', work.length > 0 ? 'issues' : 'nothing-to-fix');
 }
