@@ -286,6 +286,14 @@ describe('fitBody', () => {
     expect(cut).toHaveLength(200);
     expect(cut).toContain('cut to fit');
   });
+
+  it('cuts at a line break, not inside a line', () => {
+    const text = Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n');
+    const cut = fitBody(text, 250);
+    expect(cut.length).toBeLessThanOrEqual(250);
+    expect(cut.split('\n\n…')[0]).toMatch(/line \d+$/u);
+    expect(text).toContain(cut.split('\n\n…')[0]);
+  });
 });
 
 describe('appendSection', () => {
