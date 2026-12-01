@@ -380,6 +380,9 @@ jobs:
             push "${lease[@]}" origin "HEAD:refs/heads/$branch"
             gh pr create --draft --base main --head "$branch" \
               --title 'bump: fix audit advisories' --body-file "$work/pr-body.md"
+            # A fork without the label only warns; the PR is already open.
+            gh pr edit "$branch" --add-label skip-release-validation \
+              || echo "::warning::Could not add the skip-release-validation label."
             echo "pushed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
