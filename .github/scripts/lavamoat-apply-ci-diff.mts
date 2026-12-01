@@ -4,7 +4,7 @@
 //
 // Usage: yarn tsx .github/scripts/lavamoat-apply-ci-diff.mts --dir <patch-dir>
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { argValue } from './shared/cli.mts';
 import {
@@ -22,9 +22,12 @@ function main(): void {
     throw new Error('Missing --dir');
   }
 
-  const patches = readdirSync(dir)
-    .filter((name) => name.endsWith('.patch'))
-    .sort();
+  // CI uploads no artifact when it produced no policy diff.
+  const patches = existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith('.patch'))
+        .sort()
+    : [];
   if (patches.length === 0) {
     console.log('No policy patches to apply.');
     return;
@@ -43,7 +46,12 @@ function main(): void {
       continue;
     }
 
-    git('apply', file);
+    try {
+      git('apply', file);
+    } catch (error) {
+      failures.push(`${name}: git apply failed: ${(error as Error).message}`);
+      continue;
+    }
     const bad = hashMismatches(files, (path) => git('hash-object', path));
     if (bad.length > 0) {
       failures.push(

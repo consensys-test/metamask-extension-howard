@@ -4,7 +4,7 @@
 //     [--in-dir .tmp/report-in] [--dry-run]
 // A dry run only prints the comment. Reads <in-dir>/audit-repair/plan.json and claude-run.json from the audit-repair artifact when present.
 import { existsSync, readFileSync } from 'node:fs';
-import { argValue } from './shared/cli.mts';
+import { argValue, requiredArg } from './shared/cli.mts';
 import { ghApi } from './shared/gh-api.mts';
 import {
   buildReport,
@@ -13,31 +13,30 @@ import {
   REPORT_MARKER,
 } from './shared/audit-repair-report.mts';
 
-function required(name: string): string {
-  const value = argValue(name);
-  if (!value) {
-    throw new Error(`Missing ${name}`);
-  }
-  return value;
-}
-
 function readJson<Shape>(path: string): Shape | undefined {
   // A step that died mid-write leaves an empty file, so treat it as missing.
   if (!existsSync(path)) {
     return undefined;
   }
   const text = readFileSync(path, 'utf8').trim();
-  return text ? (JSON.parse(text) as Shape) : undefined;
+  try {
+    return text ? (JSON.parse(text) as Shape) : undefined;
+  } catch {
+    // The agent can write this artifact, so a corrupt file must not stop the report.
+    return undefined;
+  }
 }
 
-const repo = required('--repo');
-const branch = required('--branch');
+const repo = requiredArg('--repo');
+const branch = requiredArg('--branch');
 const dir = `${argValue('--in-dir') ?? '.tmp/report-in'}/audit-repair`;
 const plan = readJson<{
   plan: { action: string; steps: string[]; reason: string };
 }>(`${dir}/plan.json`)?.plan;
-const { total_cost_usd: cost } =
-  readJson<Record<string, number>>(`${dir}/claude-run.json`) ?? {};
+const { total_cost_usd: rawCost } =
+  readJson<Record<string, unknown>>(`${dir}/claude-run.json`) ?? {};
+const cost =
+  typeof rawCost === 'number' && Number.isFinite(rawCost) ? rawCost : undefined;
 
 // The `head=` filter returned nothing for a branch name with a slash, so filter the list.
 const pr = ghApi(`repos/${repo}/pulls?state=open&per_page=100`, {
@@ -64,13 +63,13 @@ const reportFile = `${argValue('--in-dir') ?? '.tmp/report-in'}/audit-autofix/re
 const dryRun = process.argv.includes('--dry-run');
 const body = buildReport({
   plan,
-  outcome: required('--outcome'),
+  outcome: requiredArg('--outcome'),
   sha: argValue('--sha'),
-  repairsSoFar: Number(required('--repairs')),
-  cap: Number(required('--cap')),
+  repairsSoFar: Number(requiredArg('--repairs')),
+  cap: Number(requiredArg('--cap')),
   costUsd: cost,
-  runId: required('--run-id'),
-  runUrl: required('--run-url'),
+  runId: requiredArg('--run-id'),
+  runUrl: requiredArg('--run-url'),
   previous: parseState(comment?.body),
   dryRun,
   agentReport: existsSync(reportFile)

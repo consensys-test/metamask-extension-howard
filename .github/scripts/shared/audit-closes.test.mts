@@ -102,6 +102,16 @@ describe('computeCloses', () => {
     ]);
   });
 
+  it('keeps an issue open when its advisory has no URL and is still reported', () => {
+    const body = '- **pkg** (moderate, dev-only) — Some title\n';
+    const [decision] = computeCloses(
+      [{ number: 4, body }],
+      [advisory('pkg', '', 'Some title')],
+    );
+
+    expect(decision.closes).toBe(false);
+  });
+
   it('matches by advisory, not by package name', () => {
     const [decision] = computeCloses(
       [{ number: 3, body: singleAdvisoryBody }],

@@ -22,8 +22,8 @@ on:
   # Daily sweep for issues that arrived while another autofix PR was open. Runs after the overnight Main.
   schedule:
     - cron: '0 8 * * *'
-  # TEMPORARY (2/2): test runs on a trigger-ci branch (always dry-run). Remove this
-  # trigger once the workflow is on main and has been run with workflow_dispatch.
+  # TEMPORARY (push trigger 1/3): test runs on a trigger-ci branch (always dry-run). Delete this
+  # `push` block once the workflow is on main and has run once with workflow_dispatch.
   push:
     branches:
       - trigger-ci-audit-autofix
@@ -41,11 +41,11 @@ env:
   LITELLM_BASE_URL: https://litellm.consensys.info
   MODEL: claude-sonnet-5-5
   CLAUDE_CODE_VERSION: 2.1.323
-  # TEMPORARY (2/2): once the push trigger is gone this is just `inputs.dry-run`.
+  # TEMPORARY (push trigger 2/3): after deleting the push trigger, set this to `inputs.dry-run`.
   DRY_RUN: ${{ github.event_name == 'push' || inputs.dry-run }}
   WORK_DIR: .tmp/audit-autofix
-  # TEMPORARY (2/2): the bot issues live upstream, so push-triggered fork runs read them from there.
-  # Once the push trigger is gone this is just `github.repository`.
+  # TEMPORARY (push trigger 3/3): the bot issues live upstream, so push-triggered fork runs read
+  # them from there. After deleting the push trigger, set this to `github.repository`.
   ISSUES_REPO: ${{ github.event_name == 'push' && 'MetaMask/metamask-extension' || github.repository }}
 
 jobs:
@@ -75,7 +75,11 @@ jobs:
                 state: 'open',
                 per_page: 100,
               })
-            ).filter((pr) => pr.head.ref === 'audit-autofix');
+            ).filter(
+              (pr) =>
+                pr.head.ref === 'audit-autofix' &&
+                pr.head.repo?.full_name === `${context.repo.owner}/${context.repo.repo}`,
+            );
             core.info(`open audit PRs: ${open.length}`);
             if (open.length === 1) {
               core.setOutput('number', open[0].number);
@@ -87,7 +91,8 @@ jobs:
         uses: MetaMask/action-checkout-and-setup@v3
         with:
           ref: ${{ steps.open-pr.outputs.sha }}
-          # TEMPORARY (1/2): false while this workflow is developed. Set to true when the PR is opened.
+          # TEMPORARY (high-risk 1/2): false while this workflow is developed. Delete this line (the
+          # default is true) before the PR is merged; the same in audit-repair.yml.
           is-high-risk-environment: false
           persist-credentials: false
 
@@ -327,8 +332,10 @@ jobs:
         id: push
         if: ${{ steps.body.outcome == 'success' && env.DRY_RUN != 'true' }}
         env:
-          # TEMPORARY (1/3): the AUDIT_AUTOFIX_PAT fallback lets fork tests push without the token
-          # exchange. Remove it, and the secret, with the other TEMPORARY markers after the last fork test.
+          # TEMPORARY (PAT 1/3): the AUDIT_AUTOFIX_PAT fallback lets fork tests push without the token
+          # exchange. Once TOKEN_EXCHANGE_URL is set on MetaMask/metamask-extension and the policy rows
+          # exist, delete the `|| secrets.AUDIT_AUTOFIX_PAT` fallbacks here and in audit-repair.yml
+          # (PAT 2/3 and 3/3), then delete the secret.
           GH_TOKEN: ${{ steps.token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
           GH_REPO: ${{ github.repository }}
           ACTIONS_TOKEN: ${{ github.token }}

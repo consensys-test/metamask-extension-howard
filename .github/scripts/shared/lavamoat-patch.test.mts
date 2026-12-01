@@ -23,11 +23,13 @@ describe('parsePatchFiles', () => {
     expect(parsePatchFiles(PATCH)).toStrictEqual([
       {
         path: 'lavamoat/webpack/mv2/beta/policy.json',
+        oldPath: 'lavamoat/webpack/mv2/beta/policy.json',
         newBlob: '1a8100a35c5',
         deleted: false,
       },
       {
         path: 'lavamoat/webpack/mv2/flask/policy.json',
+        oldPath: 'lavamoat/webpack/mv2/flask/policy.json',
         newBlob: '2b9100a35c5',
         deleted: false,
       },
@@ -42,6 +44,28 @@ describe('parsePatchFiles', () => {
     ].join('\r\n');
 
     expect(parsePatchFiles(patch)).toMatchObject([{ deleted: true }]);
+  });
+
+  it('keeps files that have no index line, such as renames and mode changes', () => {
+    const patch = [
+      'diff --git a/lavamoat/webpack/x/policy.json b/package.json',
+      'similarity index 100%',
+      'rename from lavamoat/webpack/x/policy.json',
+      'rename to package.json',
+    ].join('\n');
+
+    expect(parsePatchFiles(patch)).toMatchObject([
+      { path: 'package.json', oldPath: 'lavamoat/webpack/x/policy.json' },
+    ]);
+    expect(unexpectedPaths(parsePatchFiles(patch))).toStrictEqual([
+      'package.json',
+    ]);
+  });
+
+  it('rejects a header it cannot read', () => {
+    expect(() => parsePatchFiles('diff --git "a/x y" "b/x y"')).toThrow(
+      'Unreadable patch header',
+    );
   });
 
   it('returns nothing for an empty patch', () => {

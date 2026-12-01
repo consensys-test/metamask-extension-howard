@@ -4,6 +4,7 @@
 //   --advisories  ParsedAdvisory[] JSON from the audit run on the branch (default: AUDIT_CURRENT_FILE)
 //   --issues      JSON array of { number, body } instead of fetching open issues from GitHub
 import { readFileSync } from 'node:fs';
+import { AUDIT_ISSUE_TITLE_PREFIX } from './shared/audit-autofix.mts';
 import { argValue } from './shared/cli.mts';
 import {
   computeCloses,
@@ -13,9 +14,6 @@ import {
 import { AUDIT_CURRENT_FILE, readAdvisories } from './shared/audit-utils.mts';
 import { ghApi } from './shared/gh-api.mts';
 
-const ISSUE_TITLE_PREFIX =
-  'Yarn Audit: new or newly blocking advisories on main';
-
 function fetchOpenAuditIssues(): IssueInput[] {
   const repo =
     process.env.ISSUES_REPO ||
@@ -23,7 +21,7 @@ function fetchOpenAuditIssues(): IssueInput[] {
     'MetaMask/metamask-extension';
   const output = ghApi(`/repos/${repo}/issues?state=open&per_page=100`, {
     paginate: true,
-    jq: `.[] | select(.pull_request == null) | select(.title | startswith("${ISSUE_TITLE_PREFIX}")) | {number, body}`,
+    jq: `.[] | select(.pull_request == null) | select(.title | startswith("${AUDIT_ISSUE_TITLE_PREFIX}")) | {number, body: (.body // "")}`,
   });
   return output
     .split('\n')

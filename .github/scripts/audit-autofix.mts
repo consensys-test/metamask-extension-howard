@@ -95,7 +95,7 @@ async function select(): Promise<void> {
     await retry(() =>
       ghApi(`/repos/${issuesRepo}/issues?state=open&per_page=100`, {
         paginate: true,
-        jq: '.[] | select(.pull_request == null) | {number, title, body}',
+        jq: '.[] | select(.pull_request == null) | {number, title, body: (.body // "")}',
       }),
     )
   )
@@ -115,13 +115,26 @@ async function select(): Promise<void> {
   );
 
   const advisories = readAdvisories(AUDIT_CURRENT_FILE);
-  if (advisories === null || advisories.length === 0) {
-    throw new Error(`No advisories in ${AUDIT_CURRENT_FILE}`);
+  // An empty list is a clean audit: every selected issue then only needs closing.
+  if (advisories === null) {
+    throw new Error(`Cannot read advisories from ${AUDIT_CURRENT_FILE}`);
   }
   // Issues whose advisories are already gone on main need no fix, only closing.
   const decisions = computeCloses(selected, advisories);
+  // An issue with no parseable advisory has nothing for the agent to fix.
+  const unreadable = decisions.filter(
+    ({ advisoryCount }) => advisoryCount === 0,
+  );
+  if (unreadable.length > 0) {
+    console.log(
+      `::warning::No advisories could be read from issue(s) ${unreadable.map(({ number }) => `#${number}`).join(', ')}.`,
+    );
+  }
   const work = selected.filter((issue) =>
-    decisions.some(({ number, closes }) => number === issue.number && !closes),
+    decisions.some(
+      ({ number, closes, advisoryCount }) =>
+        number === issue.number && !closes && advisoryCount > 0,
+    ),
   );
   console.log(
     `Selected ${selected.length} issues, ${work.length} still have advisories.`,
@@ -347,6 +360,7 @@ function body(): void {
 }
 
 // A person's edit to the body must survive, so the whole description replaces only the last generated one.
+// After an append the body no longer equals `pr-body.md`, so later runs keep appending: that protects the edit.
 function rolledBody(): void {
   const currentFile = argValue('--current');
   if (!currentFile) {

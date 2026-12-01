@@ -5,7 +5,7 @@
 //
 // Usage: node .github/scripts/lockfile-churn-guard.mts --before <yarn.lock> --after <yarn.lock> --targets a,b [--package-json <file>] [--out <file>]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { argValue } from './shared/cli.mts';
+import { argValue, requiredArg } from './shared/cli.mts';
 import {
   computeChurn,
   movedWithTargets,
@@ -13,14 +13,6 @@ import {
   riskyChanges,
   type PackageChange,
 } from './shared/lockfile-churn.mts';
-
-function required(name: string): string {
-  const value = argValue(name);
-  if (!value) {
-    throw new Error(`Missing ${name}`);
-  }
-  return value;
-}
 
 const describe = ({
   name,
@@ -41,9 +33,9 @@ function main(): void {
   ) as { dependencies?: Record<string, string> };
 
   const changes = computeChurn({
-    before: parseLockfile(readFileSync(required('--before'), 'utf8')),
-    after: parseLockfile(readFileSync(required('--after'), 'utf8')),
-    targets: new Set(required('--targets').split(',').filter(Boolean)),
+    before: parseLockfile(readFileSync(requiredArg('--before'), 'utf8')),
+    after: parseLockfile(readFileSync(requiredArg('--after'), 'utf8')),
+    targets: new Set(requiredArg('--targets').split(',').filter(Boolean)),
     rootDependencies: packageJson.dependencies ?? {},
   });
   const risky = riskyChanges(changes);
