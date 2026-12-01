@@ -64,15 +64,10 @@ async function main(): Promise<void> {
   }
 
   const kind = (argValue('--kind') ?? 'opened') as ReplyInput['kind'];
-  const handle = 'metamask-extension-platform';
-  // Forks write the plain handle, so a test never notifies the real team.
-  let mention: string | undefined;
-  if (kind === 'stopped') {
-    mention =
-      repo === 'MetaMask/metamask-extension'
-        ? await groupMention(token, handle)
-        : `@${handle}`;
-  }
+  const mention =
+    kind === 'stopped'
+      ? await groupMention(token, 'metamask-extension-platform', repo)
+      : undefined;
   const text = buildReply({
     kind,
     prNumber: pr.number,

@@ -64,12 +64,17 @@ export function buildReply(input: ReplyInput): string {
 
 /**
  * Slack pings a user group only through its ID, so look the ID up by handle. Falls back to the
- * plain handle, which shows the name without notifying anyone.
+ * plain handle, which shows the name without notifying anyone. Anywhere but the canonical
+ * repository it uses the plain handle, so a fork test never notifies the real team.
  */
 export async function groupMention(
   token: string,
   handle: string,
+  repo = process.env.GITHUB_REPOSITORY,
 ): Promise<string> {
+  if (repo !== 'MetaMask/metamask-extension') {
+    return `@${handle}`;
+  }
   try {
     const response = await fetch('https://slack.com/api/usergroups.list', {
       headers: { Authorization: `Bearer ${token}` },

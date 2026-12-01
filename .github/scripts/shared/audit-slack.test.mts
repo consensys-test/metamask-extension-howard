@@ -1,5 +1,6 @@
 import {
   buildReply,
+  groupMention,
   newestThread,
   parseSlackMarker,
   slackMarker,
@@ -67,5 +68,16 @@ describe('buildReply', () => {
     expect(buildReply({ ...base, kind: 'done', mention })).not.toContain(
       mention,
     );
+  });
+});
+
+describe('groupMention', () => {
+  it('writes the plain handle off the canonical repository without calling Slack', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch');
+    await expect(
+      groupMention('token', 'my-team', 'consensys-test/fork'),
+    ).resolves.toBe('@my-team');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 });
