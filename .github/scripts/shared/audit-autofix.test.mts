@@ -1,4 +1,6 @@
 import {
+  appendSection,
+  fitBody,
   buildPrBody,
   autofixRunIds,
   buildPrSection,
@@ -274,5 +276,30 @@ describe('selectIssues', () => {
     expect(
       selectIssues(issues, '#2, 3, x').map(({ number }) => number),
     ).toStrictEqual([2]);
+  });
+});
+
+describe('fitBody', () => {
+  it('keeps a short text and cuts a long one with a note', () => {
+    expect(fitBody('short', 100)).toBe('short');
+    const cut = fitBody('x'.repeat(500), 200);
+    expect(cut).toHaveLength(200);
+    expect(cut).toContain('cut to fit');
+  });
+});
+
+describe('appendSection', () => {
+  it('joins the section with a rule when it fits', () => {
+    expect(appendSection('body\n', 'more', 100)).toBe('body\n\n---\n\nmore');
+  });
+
+  it('cuts the section so the whole stays within the limit', () => {
+    const result = appendSection('body', 'y'.repeat(500), 200);
+    expect(result.length).toBeLessThanOrEqual(200);
+    expect(result).toContain('cut to fit');
+  });
+
+  it('leaves the body alone when nothing fits', () => {
+    expect(appendSection('z'.repeat(190), 'more', 200)).toBe('z'.repeat(190));
   });
 });

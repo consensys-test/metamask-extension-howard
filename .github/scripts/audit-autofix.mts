@@ -15,9 +15,6 @@
 //   body --run-url <url>
 //       Writes .tmp/audit-autofix/pr-body.md (the whole description, covering every round) and
 //       pr-section.md (this run alone) from the agent report and the command outputs.
-//   rolled-body --current <file>
-//       Writes pr-body-rolled.md: the whole new description when nobody edited the PR body since
-//       the last run, otherwise the current body plus this run's section.
 import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -36,8 +33,8 @@ import {
   classifyPaths,
   mentionedIssues,
   missingEarlierItems,
+  fitBody,
   parsePorcelain,
-  sameBody,
   selectIssues,
   type SelectableIssue,
 } from './shared/audit-autofix.mts';
@@ -245,10 +242,7 @@ async function previous(): Promise<void> {
   }
   const first = runIds[0];
   const last = runIds[runIds.length - 1];
-  writeFileSync(
-    `${PREVIOUS_DIR}/last-body.md`,
-    readText(`${runDir(last)}/pr-body.md`),
-  );
+  writeFileSync(`${DIR}/last-body.md`, readText(`${runDir(last)}/pr-body.md`));
   writeFileSync(
     `${DIR}/previous-report.md`,
     readText(`${runDir(last)}/agent-report.md`),
@@ -344,7 +338,7 @@ function body(): void {
         }
       : input,
   );
-  writeFileSync(`${DIR}/pr-body.md`, text);
+  writeFileSync(`${DIR}/pr-body.md`, fitBody(text));
   writeFileSync(
     `${DIR}/rolled.json`,
     JSON.stringify({ whole: rolled && missing.length === 0, missing }),
@@ -359,30 +353,6 @@ function body(): void {
   );
 }
 
-// A person's edit to the body must survive, so the whole description replaces only the last generated one.
-// After an append the body no longer equals `pr-body.md`, so later runs keep appending: that protects the edit.
-function rolledBody(): void {
-  const currentFile = argValue('--current');
-  if (!currentFile) {
-    throw new Error('rolled-body needs --current <file>');
-  }
-  const current = readText(currentFile);
-  const { whole } = existsSync(`${DIR}/rolled.json`)
-    ? (JSON.parse(readText(`${DIR}/rolled.json`)) as { whole: boolean })
-    : { whole: false };
-  const unedited = sameBody(current, readText(`${PREVIOUS_DIR}/last-body.md`));
-  const useWhole = whole && unedited;
-  const text = useWhole
-    ? readText(`${DIR}/pr-body.md`)
-    : `${current.trimEnd()}\n\n---\n\n${readText(`${DIR}/pr-section.md`)}`;
-  writeFileSync(`${DIR}/pr-body-rolled.md`, text);
-  console.log(
-    useWhole
-      ? 'Replacing the description with one covering every round.'
-      : `::warning::Appending this run to the description (${whole ? 'it was edited' : 'earlier rounds could not be merged'}).`,
-  );
-}
-
 const command = process.argv[2];
 if (command === 'select') {
   await select();
@@ -392,10 +362,8 @@ if (command === 'select') {
   gate();
 } else if (command === 'body') {
   body();
-} else if (command === 'rolled-body') {
-  rolledBody();
 } else {
   throw new Error(
-    'Usage: audit-autofix.mts <select|previous|gate|body|rolled-body> [options]',
+    'Usage: audit-autofix.mts <select|previous|gate|body> [options]',
   );
 }

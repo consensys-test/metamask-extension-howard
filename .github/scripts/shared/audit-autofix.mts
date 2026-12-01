@@ -249,3 +249,42 @@ export function selectIssues(
   );
   return audit.filter(({ number }) => wanted.has(number));
 }
+
+// GitHub rejects a pull request description over 65,536 characters; stay well under it.
+
+export const BODY_LIMIT = 60_000;
+
+const CUT_NOTE =
+  '\n\n… (cut to fit the description limit; the workflow run summary has the full text)';
+
+/** The text itself, or its start plus a note when it would not fit. */
+
+export function fitBody(text: string, limit = BODY_LIMIT): string {
+  return text.length <= limit
+    ? text
+    : `${text.slice(0, limit - CUT_NOTE.length)}${CUT_NOTE}`;
+}
+
+/** The current description plus a new section, cutting the section so the total fits. */
+
+export function appendSection(
+  current: string,
+
+  section: string,
+
+  limit = BODY_LIMIT,
+): string {
+  const head = `${current.trimEnd()}\n\n---\n\n`;
+
+  const room = limit - head.length;
+
+  if (section.length <= room) {
+    return `${head}${section}`;
+  }
+
+  // The current text alone may leave no room; then it stays as it is.
+
+  return room > CUT_NOTE.length
+    ? `${head}${section.slice(0, room - CUT_NOTE.length)}${CUT_NOTE}`
+    : current;
+}

@@ -54,14 +54,17 @@ jobs:
     # The sandbox setup below is tested on both 24.04 and 26.04 (ubuntu-latest moves between them).
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # The publish job pushes; the agent runs here, so no write token is ever in this job.
     outputs:
-      pushed: ${{ steps.push.outputs.pushed }}
+      ready: ${{ steps.body.outcome == 'success' }}
+      dry-run: ${{ env.DRY_RUN }}
+      pr-number: ${{ steps.open-pr.outputs.number }}
+      pr-branch: ${{ steps.open-pr.outputs.branch }}
+      pr-sha: ${{ steps.open-pr.outputs.sha }}
     permissions:
       contents: read
       issues: read
       pull-requests: read
-      id-token: write
-      actions: write # start the one retry run when the branch moved
     steps:
       # An open PR on the audit-autofix branch means this run rolls onto it instead of starting a new one.
       - name: Find the open audit PR
@@ -306,7 +309,9 @@ jobs:
         if: ${{ steps.gate.outputs.changed == 'true' }}
         run: |
           yarn tsx .github/scripts/audit-autofix.mts body --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          git diff --binary > "$WORK_DIR/audit-fix.patch"
+          # New patch files are untracked, so mark them before diffing; the publish job applies this.
+          git ls-files --others --exclude-standard -z -- .yarn/patches lavamoat/webpack | xargs -0 -r git add -N --
+          git diff --binary -- package.json yarn.lock .yarn/patches lavamoat/webpack > "$WORK_DIR/audit-fix.patch"
           git diff --stat
           cat "$WORK_DIR/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
 
@@ -318,9 +323,65 @@ jobs:
           path: .tmp/audit-autofix/
           if-no-files-found: ignore
 
+  # No agent code runs here, so the push token and the Slack token are never next to it. The agent
+  # job hands over only a patch and the PR text.
+  publish:
+    name: Push the branch and announce
+    needs: fix
+    if: ${{ needs.fix.outputs.ready == 'true' && needs.fix.outputs.dry-run != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      id-token: write
+      actions: write # start the one retry run when the branch moved
+    steps:
+      - name: Checkout the trusted scripts
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: trusted
+          sparse-checkout: |
+            .github/scripts
+            .nvmrc
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: trusted/.nvmrc
+
+      # The tree the patch was made against: the PR head, or the commit this run started from.
+      - name: Checkout the tree to commit onto
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.fix.outputs.pr-sha || github.sha }}
+          path: tree
+          persist-credentials: false
+
+      - name: Download the run files
+        uses: actions/download-artifact@v7
+        with:
+          name: audit-autofix
+          path: ${{ env.WORK_DIR }}
+
+      - name: Apply the patch
+        working-directory: tree
+        run: |
+          git apply --index "$GITHUB_WORKSPACE/$WORK_DIR/audit-fix.patch"
+          # The agent job's gate already allows only these paths; check again where the token lives.
+          outside=$(git diff --cached --name-only | grep -Ev '^(package\.json|yarn\.lock)$|^(\.yarn/patches|lavamoat/webpack)/' || true)
+          if [ -n "$outside" ]; then
+            echo "::error::The patch touches paths outside the allowed set:"
+            echo "$outside"
+            exit 1
+          fi
+
       - name: Get token
         id: token
-        if: ${{ steps.body.outcome == 'success' && env.DRY_RUN != 'true' && github.repository == 'MetaMask/metamask-extension' && vars.TOKEN_EXCHANGE_URL != '' }}
+        if: ${{ github.repository == 'MetaMask/metamask-extension' && vars.TOKEN_EXCHANGE_URL != '' }}
         uses: MetaMask/github-tools/.github/actions/get-token@v1
         with:
           token-exchange-url: ${{ vars.TOKEN_EXCHANGE_URL }}
@@ -330,7 +391,7 @@ jobs:
 
       - name: Push the branch and open the draft PR
         id: push
-        if: ${{ steps.body.outcome == 'success' && env.DRY_RUN != 'true' }}
+        working-directory: tree
         env:
           # TEMPORARY (PAT 1/3): the AUDIT_AUTOFIX_PAT fallback lets fork tests push without the token
           # exchange. Once TOKEN_EXCHANGE_URL is set on MetaMask/metamask-extension and the policy rows
@@ -340,14 +401,15 @@ jobs:
           GH_REPO: ${{ github.repository }}
           ACTIONS_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          PR_NUMBER: ${{ steps.open-pr.outputs.number }}
-          PR_BRANCH: ${{ steps.open-pr.outputs.branch }}
-          PR_SHA: ${{ steps.open-pr.outputs.sha }}
+          PR_NUMBER: ${{ needs.fix.outputs.pr-number }}
+          PR_BRANCH: ${{ needs.fix.outputs.pr-branch }}
+          PR_SHA: ${{ needs.fix.outputs.pr-sha }}
           ISSUES: ${{ inputs.issues || 'open' }}
           RETRY: ${{ inputs.rolling-retry || '0' }}
         run: |
           test -n "$GH_TOKEN"
           echo "::add-mask::$GH_TOKEN"
+          work="$GITHUB_WORKSPACE/$WORK_DIR"
           git config user.name 'MetaMask Bot'
           git config user.email 'metamaskbot@users.noreply.github.com'
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
@@ -358,7 +420,6 @@ jobs:
           if [ -z "$PR_BRANCH" ]; then
             branch=audit-autofix
             git checkout -b "$branch"
-            git add package.json yarn.lock .yarn/patches lavamoat/webpack
             commit
             # No open PR uses the branch, so anything on it is left over from a merged or closed PR.
             old=$(git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" ls-remote origin "refs/heads/$branch" | cut -f1)
@@ -366,13 +427,12 @@ jobs:
             if [ -n "$old" ]; then lease+=(--force-with-lease="refs/heads/$branch:$old"); fi
             push "${lease[@]}" origin "HEAD:refs/heads/$branch"
             gh pr create --draft --base main --head "$branch" \
-              --title 'bump: fix audit advisories' --body-file "$WORK_DIR/pr-body.md"
+              --title 'bump: fix audit advisories' --body-file "$work/pr-body.md"
             echo "pushed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Rolling: add a commit to the open PR. The lease fails when the branch moved during the run
           # (a repair, a person or another run) or the PR was merged and its branch deleted.
-          git add package.json yarn.lock .yarn/patches lavamoat/webpack
           commit
           if ! push --force-with-lease="refs/heads/$PR_BRANCH:$PR_SHA" origin "HEAD:refs/heads/$PR_BRANCH"; then
             if [ "$RETRY" = 0 ]; then
@@ -385,39 +445,15 @@ jobs:
             exit 1
           fi
           # Read the body right before writing it, so a person's edit is not overwritten.
-          gh pr view "$PR_NUMBER" --json body --jq .body > "$WORK_DIR/pr-body-current.md"
-          yarn tsx .github/scripts/audit-autofix.mts rolled-body --current "$WORK_DIR/pr-body-current.md"
-          gh pr edit "$PR_NUMBER" --body-file "$WORK_DIR/pr-body-rolled.md"
+          gh pr view "$PR_NUMBER" --json body --jq .body > "$work/pr-body-current.md"
+          node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-rolled-body.mts" --dir "$work" --current "$work/pr-body-current.md"
+          gh pr edit "$PR_NUMBER" --body-file "$work/pr-body-rolled.md"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
-  # Its own job, so the Slack token is never next to the agent.
-  slack:
-    name: Reply in the Slack thread
-    needs: fix
-    if: ${{ needs.fix.outputs.pushed == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-    steps:
-      - name: Checkout the trusted scripts
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: |
-            .github/scripts
-            .nvmrc
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-
+      # A new advisory has its own issue and Slack post; the reply goes to the newest issue's thread.
       - name: Reply to the audit post
+        if: ${{ steps.push.outputs.pushed == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-        run: node .github/scripts/audit-slack-reply.mts --kind opened --branch audit-autofix --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        run: node trusted/.github/scripts/audit-slack-reply.mts --kind opened --branch audit-autofix --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
