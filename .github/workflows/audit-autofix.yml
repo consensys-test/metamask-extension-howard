@@ -15,6 +15,11 @@ on:
         description: 'Do everything except pushing the branch and opening the PR'
         default: true
         type: boolean
+      # TEMPORARY (push trigger 3/3): delete this input with the `ISSUES_REPO` expression below.
+      issues-repo:
+        description: 'Read the issues from this repository (a fork one-off on the real bot issues); empty for this repository'
+        default: ''
+        type: string
       rolling-retry:
         description: 'Set by the workflow when it starts itself again after the branch moved; leave at 0'
         default: '0'
@@ -46,7 +51,7 @@ env:
   WORK_DIR: .tmp/audit-autofix
   # TEMPORARY (push trigger 3/3): the bot issues live upstream, so push-triggered fork runs read
   # them from there. After deleting the push trigger, set this to `github.repository`.
-  ISSUES_REPO: ${{ github.event_name == 'push' && 'MetaMask/metamask-extension' || github.repository }}
+  ISSUES_REPO: ${{ github.event_name == 'push' && 'MetaMask/metamask-extension' || inputs.issues-repo || github.repository }}
 
 jobs:
   fix:
@@ -395,7 +400,7 @@ jobs:
             if [ "$RETRY" = 0 ]; then
               echo "::warning::$PR_BRANCH moved during the run; starting one more run from its new head."
               GH_TOKEN="$ACTIONS_TOKEN" gh workflow run audit-autofix.yml --ref "$DEFAULT_BRANCH" \
-                -f issues="$ISSUES" -f dry-run=false -f rolling-retry=1
+                -f issues="$ISSUES" -f issues-repo="$ISSUES_REPO" -f dry-run=false -f rolling-retry=1
               exit 0
             fi
             echo "::error::$PR_BRANCH moved again; the sweep will pick the issues up."
