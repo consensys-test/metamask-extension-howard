@@ -378,8 +378,9 @@ jobs:
             lease=()
             if [ -n "$old" ]; then lease+=(--force-with-lease="refs/heads/$branch:$old"); fi
             push "${lease[@]}" origin "HEAD:refs/heads/$branch"
+            title=$(node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-pr-title.mts")
             gh pr create --draft --base main --head "$branch" \
-              --title 'bump: fix audit advisories' --body-file "$work/pr-body.md"
+              --title "$title" --body-file "$work/pr-body.md"
             # A fork without the label only warns; the PR is already open.
             gh pr edit "$branch" --add-label skip-release-validation \
               || echo "::warning::Could not add the skip-release-validation label."
@@ -403,6 +404,10 @@ jobs:
           gh pr view "$PR_NUMBER" --json body --jq .body > "$work/pr-body-current.md"
           node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-rolled-body.mts" --dir "$work" --current "$work/pr-body-current.md"
           gh pr edit "$PR_NUMBER" --body-file "$work/pr-body-rolled.md"
+          # A release cut since the last run adds its cp- token; an edited title stays as it is.
+          current_title=$(gh pr view "$PR_NUMBER" --json title --jq .title)
+          title=$(node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-pr-title.mts" --current "$current_title")
+          if [ -n "$title" ] && [ "$title" != "$current_title" ]; then gh pr edit "$PR_NUMBER" --title "$title"; fi
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       # A new advisory has its own issue and Slack post; the reply goes to the newest issue's thread.

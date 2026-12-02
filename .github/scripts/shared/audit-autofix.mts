@@ -182,6 +182,44 @@ export function buildPrSection(input: PrBodyInput): string {
   ].join('\n');
 }
 
+const TITLE_BASE = 'bump: fix audit advisories';
+
+function versionParts(version: string): number[] {
+  return version.split('.').map(Number);
+}
+
+function isNewer(version: string, other: string): boolean {
+  const [left, right] = [versionParts(version), versionParts(other)];
+  const at = left.findIndex((part, index) => part !== right[index]);
+  return at !== -1 && left[at] > right[at];
+}
+
+/** Versions of the `release/x.y.z` refs newer than `stable`, oldest first: the releases still to be merged. */
+export function unmergedReleases(
+  refs: string[],
+  stableVersion: string,
+): string[] {
+  const versions = refs
+    .map((ref) => /(?:^|\/)release\/(\d+\.\d+\.\d+)$/u.exec(ref)?.[1])
+    .filter((version): version is string => version !== undefined)
+    .filter((version) => isNewer(version, stableVersion));
+  return [...new Set(versions)].sort((left, right) =>
+    isNewer(left, right) ? 1 : -1,
+  );
+}
+
+/** The release tooling picks `cp-x.y.z` tokens out of a title, one per release the fix goes to. */
+export function prTitle(releases: string[]): string {
+  return `${TITLE_BASE}${releases.map((version) => ` cp-${version}`).join('')}`;
+}
+
+/** A title this workflow wrote, as opposed to one a person changed. */
+export function isGeneratedTitle(title: string): boolean {
+  return new RegExp(`^${TITLE_BASE}(?: cp-\\d+\\.\\d+\\.\\d+)*$`, 'u').test(
+    title.trim(),
+  );
+}
+
 /** Issues a PR body already mentions (closed or left over); a rolling run does not retry them. */
 export function mentionedIssues(body: string): Set<number> {
   return new Set(

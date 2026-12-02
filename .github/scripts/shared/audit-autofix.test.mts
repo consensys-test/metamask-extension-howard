@@ -1,6 +1,9 @@
 import {
   advisoriesNamedBy,
   appendSection,
+  isGeneratedTitle,
+  prTitle,
+  unmergedReleases,
   fitBody,
   buildPrBody,
   autofixRunIds,
@@ -322,5 +325,53 @@ describe('advisoriesNamedBy', () => {
     expect(
       advisoriesNamedBy(advisories, [{ body: 'see https://x/GHSA-2 here' }]),
     ).toStrictEqual([{ url: 'https://x/GHSA-2' }]);
+  });
+});
+
+describe('unmergedReleases', () => {
+  it('lists the release branches newer than stable, oldest first', () => {
+    expect(
+      unmergedReleases(
+        [
+          'refs/heads/release/13.59.0',
+          'refs/heads/release/13.61.0',
+          'refs/heads/release/13.60.0',
+          'refs/heads/release/13.9.0',
+          'refs/heads/release/test',
+          'refs/heads/release/13.60.0-rc',
+        ],
+        '13.59.0',
+      ),
+    ).toStrictEqual(['13.60.0', '13.61.0']);
+  });
+
+  it('compares numbers, not strings, and counts a patch release', () => {
+    expect(
+      unmergedReleases(
+        ['release/13.10.0', 'release/13.9.1', 'release/13.9.0'],
+        '13.9.0',
+      ),
+    ).toStrictEqual(['13.9.1', '13.10.0']);
+  });
+
+  it('is empty when every release is merged', () => {
+    expect(unmergedReleases(['release/13.59.0'], '13.59.0')).toStrictEqual([]);
+  });
+});
+
+describe('prTitle', () => {
+  it('adds one cp token per release', () => {
+    expect(prTitle([])).toBe('bump: fix audit advisories');
+    expect(prTitle(['13.60.0', '13.61.0'])).toBe(
+      'bump: fix audit advisories cp-13.60.0 cp-13.61.0',
+    );
+  });
+
+  it('recognizes only titles the workflow wrote', () => {
+    expect(isGeneratedTitle('bump: fix audit advisories')).toBe(true);
+    expect(isGeneratedTitle('bump: fix audit advisories cp-13.60.0')).toBe(
+      true,
+    );
+    expect(isGeneratedTitle('bump: fix audit advisories for glob')).toBe(false);
   });
 });
