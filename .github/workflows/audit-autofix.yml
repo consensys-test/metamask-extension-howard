@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       issues:
-        description: 'Issue numbers (comma-separated), which limits the fix to their advisories, or "open" for every advisory'
+        description: 'Issue numbers (comma-separated) for a one-off that fixes only their advisories and removes no dead pins or patches, or "open" for every advisory'
         default: open
         type: string
       dry-run:
@@ -197,8 +197,9 @@ jobs:
               fs.writeFileSync(`${process.env.WORK_DIR}/${out}`, data);
             }
 
+      # A one-off (named issues) changes only what its advisories need, so it leaves old dead pins and patches alone.
       - name: Remove dead pins and unused patches
-        if: ${{ steps.gate.outputs.changed == 'true' }}
+        if: ${{ steps.gate.outputs.changed == 'true' && (inputs.issues || 'open') == 'open' }}
         run: yarn tsx .github/scripts/prune-dead-pins.mts --out "$WORK_DIR/dead-pins.md"
 
       - name: Sort the resolutions
