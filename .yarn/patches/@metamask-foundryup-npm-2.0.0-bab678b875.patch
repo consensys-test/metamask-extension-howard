@@ -1,5 +1,5 @@
 diff --git a/dist/extract.js b/dist/extract.js
-index 27f09f26d5a5b659cb158b3970ee803277b6a973..890132d7808c27bf97cb40e49eef8ab6bb36e19d 100644
+index 27f09f26d5a5b659cb158b3970ee803277b6a973..cfe3029c0977b76efd7baa0c798e8c7bf49ccb50 100644
 --- a/dist/extract.js
 +++ b/dist/extract.js
 @@ -1,11 +1,11 @@
@@ -22,7 +22,7 @@ index 27f09f26d5a5b659cb158b3970ee803277b6a973..890132d7808c27bf97cb40e49eef8ab6
   * @returns The list of binaries extracted
   */
  async function extractFromTar(url, binaries, dir, checksumAlgorithm) {
-+    // TEMPORARY (1/2): local patch so foundryup works with tar@8, which the
++    // TAR8-WORKAROUND (2/3): local patch so foundryup works with tar@8, which the
 +    // root `resolutions` force to clear tar advisories. tar@8 has no Node
 +    // stream API and no `transform` that exposes the extracted path, so extract
 +    // from a web stream, then hash the files from disk.
