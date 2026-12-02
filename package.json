@@ -172,6 +172,11 @@
     "yarn-binary:download": "corepack pack -o .yarn/yarn-corepack.tgz",
     "yarn-binary:hydrate": "corepack hydrate .yarn/yarn-corepack.tgz --activate"
   },
+  "//": [
+    "TEMPORARY (1/3): the \"tar\" resolution forces tar@8 to clear the tar advisories in yarn audit. @metamask/foundryup and node-gyp still depend on tar@7 and use its Node stream API, which tar@8 removed.",
+    "TEMPORARY (2/3): the patched @metamask/foundryup dependency and the two patched node-gyp resolutions (\".yarn/patches/@metamask-foundryup-*\", \"node-gyp-*\") rewrite their tar extraction to the tar@8 web-stream API. Each patch is marked TEMPORARY in its source.",
+    "TEMPORARY (3/3): remove when foundryup and node-gyp release tar@8 support. Bump them, delete the three patches and the node-gyp resolutions, restore \"@metamask/foundryup\" to a plain range, then re-run yarn audit and yarn lavamoat:auto."
+  ],
   "resolutions": {
     "sockjs@npm:0.3.24/websocket-driver": "^0.8.2",
     "@fastify/otel@npm:0.16.0/minimatch": "^11.0.9",

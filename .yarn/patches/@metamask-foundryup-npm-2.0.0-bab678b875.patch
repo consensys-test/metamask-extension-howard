@@ -1,5 +1,5 @@
 diff --git a/dist/extract.js b/dist/extract.js
-index 27f09f26d5a5b659cb158b3970ee803277b6a973..639479e69519ae2fc5987a5732214e15f3a64c05 100644
+index 27f09f26d5a5b659cb158b3970ee803277b6a973..890132d7808c27bf97cb40e49eef8ab6bb36e19d 100644
 --- a/dist/extract.js
 +++ b/dist/extract.js
 @@ -1,11 +1,11 @@
@@ -18,12 +18,16 @@ index 27f09f26d5a5b659cb158b3970ee803277b6a973..639479e69519ae2fc5987a5732214e15
  import { pipeline } from 'node:stream/promises';
  import { extract as extractTar } from 'tar';
  import { Open } from 'unzipper';
-@@ -104,39 +104,27 @@ export async function extractFrom(url, binaries, dir, checksums) {
+@@ -104,39 +104,31 @@ export async function extractFrom(url, binaries, dir, checksums) {
   * @returns The list of binaries extracted
   */
  async function extractFromTar(url, binaries, dir, checksumAlgorithm) {
-+    // tar@8 reads web streams only and has no `transform` that exposes the
-+    // extracted path, so extract first, then hash the files from disk.
++    // TEMPORARY (1/2): local patch so foundryup works with tar@8, which the
++    // root `resolutions` force to clear tar advisories. tar@8 has no Node
++    // stream API and no `transform` that exposes the extracted path, so extract
++    // from a web stream, then hash the files from disk.
++    // Remove when @metamask/foundryup releases tar@8 support: bump it, delete
++    // this patch and its package.json entry, and see the "//" note there.
 +    await extractTar({
 +        cwd: resolve(dir),
 +        input: Readable.toWeb(startDownload(url)),
