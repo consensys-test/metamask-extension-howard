@@ -8557,7 +8557,7 @@ __metadata:
 
 "@metamask/foundryup@patch:@metamask/foundryup@npm%3A2.0.0#~/.yarn/patches/@metamask-foundryup-npm-2.0.0-bab678b875.patch":
   version: 2.0.0
-  resolution: "@metamask/foundryup@patch:@metamask/foundryup@npm%3A2.0.0#~/.yarn/patches/@metamask-foundryup-npm-2.0.0-bab678b875.patch::version=2.0.0&hash=884f6e"
+  resolution: "@metamask/foundryup@patch:@metamask/foundryup@npm%3A2.0.0#~/.yarn/patches/@metamask-foundryup-npm-2.0.0-bab678b875.patch::version=2.0.0&hash=20af01"
   dependencies:
     minipass: "npm:^7.1.2"
     tar: "npm:^7.4.3"
@@ -8566,7 +8566,7 @@ __metadata:
     yargs-parser: "npm:^21.1.1"
   bin:
     mm-foundryup: ./dist/cli.js
-  checksum: 10/a9c9928299742258cb542e76457705f935cc763e3be54dd79ff6fe2933715b98716a6d539ac45b9f2824d42c99fb728aaefd3f91dbe3ab36bf75ca1a5298fcfe
+  checksum: 10/9ca1956c1959519f476b511fddd86f13b4aa74d14fff88bf03fbd94537e42acb7de874780024cca31962e326c015d92423fd600e84e6ef27d89fce3301caf48b
   languageName: node
   linkType: hard
 
@@ -36567,7 +36567,7 @@ __metadata:
 
 "node-gyp@patch:node-gyp@npm%3A12.4.0#~/.yarn/patches/node-gyp-npm-12.4.0-f7babd45bd.patch":
   version: 12.4.0
-  resolution: "node-gyp@patch:node-gyp@npm%3A12.4.0#~/.yarn/patches/node-gyp-npm-12.4.0-f7babd45bd.patch::version=12.4.0&hash=412968"
+  resolution: "node-gyp@patch:node-gyp@npm%3A12.4.0#~/.yarn/patches/node-gyp-npm-12.4.0-f7babd45bd.patch::version=12.4.0&hash=c242d6"
   dependencies:
     env-paths: "npm:^2.2.0"
     exponential-backoff: "npm:^3.1.1"
@@ -36581,13 +36581,13 @@ __metadata:
     which: "npm:^6.0.0"
   bin:
     node-gyp: bin/node-gyp.js
-  checksum: 10/ebb19067d78baadc9e4d963a2d79f189d5a2e0ca51da635e8bb5146f3df41b3e5c567b061e45511ba95fdf33d8ac15cae886a4d7774a50092601ee8372fb5c9f
+  checksum: 10/7d11e1916e0cb9b86dfad38d05080cba1e14935326fee4217c542e7d5f7dc51639eac5319b53e7c500437301c9fb9f5207ee578236f525cc9b5388324e721654
   languageName: node
   linkType: hard
 
 "node-gyp@patch:node-gyp@npm%3A13.1.0#~/.yarn/patches/node-gyp-npm-13.1.0-f9d5b0b5a3.patch":
   version: 13.1.0
-  resolution: "node-gyp@patch:node-gyp@npm%3A13.1.0#~/.yarn/patches/node-gyp-npm-13.1.0-f9d5b0b5a3.patch::version=13.1.0&hash=412968"
+  resolution: "node-gyp@patch:node-gyp@npm%3A13.1.0#~/.yarn/patches/node-gyp-npm-13.1.0-f9d5b0b5a3.patch::version=13.1.0&hash=c95975"
   dependencies:
     env-paths: "npm:^2.2.0"
     exponential-backoff: "npm:^3.1.1"
@@ -36601,7 +36601,7 @@ __metadata:
     which: "npm:^7.0.0"
   bin:
     node-gyp: bin/node-gyp.js
-  checksum: 10/29eb19506d054f6fea6b539b9890f7c309cae52e4dde6b1272eb102eecaf64fdf2454015bcdd05d6959c15a40263d5b5368d4bc4c1d21037f29407da2697c429
+  checksum: 10/f8688ff9255416c93a90aed1988fc2f3a812ff6dc8b2b63f80067d0872875a81fbba2fd0b471d78d9f3364fbd869659cc651c35eb9843be68cc3f4853c1a781a
   languageName: node
   linkType: hard
 

@@ -23,7 +23,7 @@ index 3580cdd003b210dd1a93baa759c7cddb05e8c79d..c8cea1a665295790728ddd518ff329af
 -                contentShasums[filename] = checksum
 -                log.verbose('content checksum', filename, checksum)
 -              }),
-+            // TAR8-WORKAROUND (3/3): local patch so node-gyp works with tar@8, which
++            // TAR8-WORKAROUND (3/4): local patch so node-gyp works with tar@8, which
 +            // the root `resolutions` force to clear tar advisories. tar@8
 +            // takes a web stream as `input` instead of being a pipeline stage.
 +            // Awaiting `hashing` too makes sure the whole body is hashed even if

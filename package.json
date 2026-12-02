@@ -173,7 +173,7 @@
     "yarn-binary:hydrate": "corepack hydrate .yarn/yarn-corepack.tgz --activate"
   },
   "//": [
-    "TAR8-WORKAROUND (1/3): the \"tar\" resolution forces tar@8 to clear the tar advisories in yarn audit. @metamask/foundryup and node-gyp still depend on tar@7 and use its Node stream API, which tar@8 removed, so both are patched (parts 2/3 and 3/3 live in the patched source of .yarn/patches/@metamask-foundryup-* and node-gyp-*).",
+    "TAR8-WORKAROUND (1/4): the \"tar\" resolution forces tar@8 to clear the tar advisories in yarn audit. @metamask/foundryup and node-gyp still depend on tar@7 and use its Node stream API, which tar@8 removed, so both are patched (parts 2/4 to 4/4 live in the patched source of .yarn/patches/@metamask-foundryup-* and node-gyp-*).",
     "Remove when foundryup and node-gyp release tar@8 support: bump them, delete the three patches, the node-gyp resolutions and the patch: on @metamask/foundryup, then re-run yarn audit and yarn lavamoat:auto. This is a lasting dependency workaround, not something to strip before a PR."
   ],
   "resolutions": {
