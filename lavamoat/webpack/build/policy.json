@@ -4160,6 +4160,7 @@
         "util.inherits": true
       },
       "globals": {
+        "URL": true,
         "process.version": true
       },
       "packages": {
@@ -4185,14 +4186,18 @@
         "http.STATUS_CODES": true,
         "http.createServer": true,
         "http.request": true,
+        "http.websocketMask": true,
+        "http.websocketUnmask": true,
         "https.request": true,
         "net.connect": true,
         "net.isIP": true,
+        "querystring.unescape": true,
         "stream.Duplex": true,
         "stream.Readable": true,
         "stream.Writable": true,
         "tls.connect": true,
         "url.URL": true,
+        "util.types.isAnyArrayBuffer": true,
         "util.types.isUint8Array": true,
         "zlib.Z_DEFAULT_WINDOWBITS": true,
         "zlib.Z_SYNC_FLUSH": true,
