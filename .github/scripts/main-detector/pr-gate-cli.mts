@@ -14,6 +14,7 @@ import { REPOSITORY } from './build-source.mts';
 import {
   collapseComment,
   findBotComment,
+  findRequestComments,
   postComment,
   react,
 } from './pr-comments.mts';
@@ -127,13 +128,16 @@ async function main(): Promise<void> {
       `Measuring head \`${pull.head.slice(0, 7)}\` against \`${mergeBase.slice(0, 7)}\`, the \`${pull.baseRef}\` commit this pull request last merged. [View CI run](${values['run-url']})`,
     ].join('\n'),
   );
-  if (existing) {
+  // The previous result and the earlier requests, so only the newest pair shows.
+  const earlier = [
+    ...(existing ? [existing] : []),
+    ...findRequestComments(repository, pr, Number(commentId)),
+  ];
+  for (const comment of earlier) {
     try {
-      collapseComment(existing.nodeId);
+      collapseComment(comment.nodeId);
     } catch (error) {
-      console.log(
-        `::warning::Could not collapse the earlier comment: ${error}`,
-      );
+      console.log(`::warning::Could not collapse an earlier comment: ${error}`);
     }
   }
   tryReact('+1');
