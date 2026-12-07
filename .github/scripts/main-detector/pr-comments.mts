@@ -8,7 +8,7 @@ import { ghApi } from '../shared/gh-api.mts';
 // updated, so a pasted marker in someone else's comment is never overwritten.
 const BOT = 'github-actions[bot]';
 
-export type BotComment = { id: number; body: string };
+export type BotComment = { id: number; nodeId: string; body: string };
 
 /**
  * @param repository - owner/name.
@@ -21,7 +21,7 @@ export function findBotComment(
 ): BotComment | undefined {
   const text = ghApi(`repos/${repository}/issues/${pr}/comments?per_page=100`, {
     paginate: true,
-    jq: `.[] | select(.user.login == "${BOT}" and (.body | contains("<!-- performance-test "))) | {id, body}`,
+    jq: `.[] | select(.user.login == "${BOT}" and (.body | contains("<!-- performance-test "))) | {id, nodeId: .node_id, body}`,
   });
   const comments = text
     .split('\n')
@@ -38,6 +38,23 @@ export function postComment(
   ghApi(`repos/${repository}/issues/${pr}/comments`, {
     method: 'POST',
     body: { body },
+  });
+}
+
+/**
+ * Collapses a comment as outdated. It stays in the thread as a one-line
+ * summary, so an old result cannot sit unseen behind "load more comments".
+ *
+ * @param nodeId - The comment's GraphQL node id.
+ */
+export function collapseComment(nodeId: string): void {
+  ghApi('graphql', {
+    method: 'POST',
+    body: {
+      query:
+        'mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }',
+      variables: { id: nodeId },
+    },
   });
 }
 

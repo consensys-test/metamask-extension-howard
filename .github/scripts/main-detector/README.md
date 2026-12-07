@@ -121,9 +121,11 @@ last merged) and `pr_number`.
 
 - It uses the same paired jobs, scoring and thresholds as the main detector, but
   compares the PR head with its merge base. It does not run an A/A of the base.
-- The result is one comment on the pull request, marked with a hidden marker so
-  that later requests update it. It looks like the Slack message. It never
-  posts to Slack, never looks up teams, and is not a merge gate.
+- Each accepted request posts a new comment at the bottom of the pull request,
+  which the run edits into the result, and collapses the previous result as
+  outdated (it stays as a one-line summary). A hidden marker in the comment
+  ties it to its commits. It looks like the Slack message. It never posts to
+  Slack, never looks up teams, and is not a merge gate.
 - Limits: 5 runs per pull request per day; a repeat request for the same head
   and base gets a thumbs-up and points at the earlier result; one run per pull
   request at a time.

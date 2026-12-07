@@ -12,10 +12,10 @@ import { parseArgs } from 'node:util';
 import { ghApi } from '../shared/gh-api.mts';
 import { REPOSITORY } from './build-source.mts';
 import {
+  collapseComment,
   findBotComment,
   postComment,
   react,
-  upsertComment,
 } from './pr-comments.mts';
 import {
   decideRequest,
@@ -110,7 +110,8 @@ async function main(): Promise<void> {
     return;
   }
 
-  upsertComment(
+  // A new comment at the bottom, so it is seen; the report job edits it into the result.
+  postComment(
     repository,
     pr,
     [
@@ -126,6 +127,15 @@ async function main(): Promise<void> {
       `Measuring head \`${pull.head.slice(0, 7)}\` against \`${mergeBase.slice(0, 7)}\`, the \`${pull.baseRef}\` commit this pull request last merged. [View CI run](${values['run-url']})`,
     ].join('\n'),
   );
+  if (existing) {
+    try {
+      collapseComment(existing.nodeId);
+    } catch (error) {
+      console.log(
+        `::warning::Could not collapse the earlier comment: ${error}`,
+      );
+    }
+  }
   tryReact('+1');
   setOutputs(values['github-output'], {
     run: 'true',
