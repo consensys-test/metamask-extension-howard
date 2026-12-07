@@ -9,28 +9,41 @@ import { COMMAND, isCommand } from './pr-request.mts';
 // updated, so a pasted marker in someone else's comment is never overwritten.
 const BOT = 'github-actions[bot]';
 
-export type BotComment = { id: number; nodeId: string; body: string };
+export type PrComment = { id: number; nodeId: string; body: string };
 
-const parseComments = (text: string) =>
-  text
+function listComments(
+  repository: string,
+  pr: string,
+  select: string,
+): PrComment[] {
+  const text = ghApi(`repos/${repository}/issues/${pr}/comments?per_page=100`, {
+    paginate: true,
+    jq: `.[] | select(${select}) | {id, nodeId: .node_id, body}`,
+  });
+  return text
     .split('\n')
     .filter(Boolean)
-    .map((line) => JSON.parse(line) as BotComment);
+    .map((line) => JSON.parse(line) as PrComment);
+}
 
 /**
  * @param repository - owner/name.
  * @param pr - Pull request number.
- * @returns The newest performance test comment by the bot, if any.
+ * @param accept - Narrows the comments by their text, for example to one run's commits.
+ * @returns The newest performance test comment by the bot that `accept` allows.
  */
 export function findBotComment(
   repository: string,
   pr: string,
-): BotComment | undefined {
-  const text = ghApi(`repos/${repository}/issues/${pr}/comments?per_page=100`, {
-    paginate: true,
-    jq: `.[] | select(.user.login == "${BOT}" and (.body | contains("<!-- performance-test "))) | {id, nodeId: .node_id, body}`,
-  });
-  return parseComments(text).at(-1);
+  accept: (body: string) => boolean = () => true,
+): PrComment | undefined {
+  return listComments(
+    repository,
+    pr,
+    `.user.login == "${BOT}" and (.body | contains("<!-- performance-test "))`,
+  )
+    .filter(({ body }) => accept(body))
+    .at(-1);
 }
 
 /**
@@ -43,12 +56,15 @@ export function findRequestComments(
   repository: string,
   pr: string,
   beforeId: number,
-): BotComment[] {
-  const text = ghApi(`repos/${repository}/issues/${pr}/comments?per_page=100`, {
-    paginate: true,
-    jq: `.[] | select(.id < ${beforeId} and (.body | startswith("${COMMAND}"))) | {id, nodeId: .node_id, body}`,
-  });
-  return parseComments(text).filter(({ body }) => isCommand(body));
+): PrComment[] {
+  if (!Number.isSafeInteger(beforeId)) {
+    throw new Error(`Invalid comment id: ${beforeId}`);
+  }
+  return listComments(
+    repository,
+    pr,
+    `.id < ${beforeId} and (.body | startswith("${COMMAND}"))`,
+  ).filter(({ body }) => isCommand(body));
 }
 
 export function postComment(
@@ -85,13 +101,15 @@ export function collapseComment(nodeId: string): void {
  * @param repository - owner/name.
  * @param pr - Pull request number.
  * @param body - The new comment text.
+ * @param accept - Which of the bot's comments may be updated.
  */
 export function upsertComment(
   repository: string,
   pr: string,
   body: string,
+  accept?: (text: string) => boolean,
 ): void {
-  const existing = findBotComment(repository, pr);
+  const existing = findBotComment(repository, pr, accept);
   if (existing) {
     ghApi(`repos/${repository}/issues/comments/${existing.id}`, {
       method: 'PATCH',
