@@ -17,12 +17,12 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 
 ## Files
 
-| Path                                                                | Purpose                                                           |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `.github/workflows/audit-autofix.yml`                               | Triage and fix job, then the publish job (push, PR, Slack reply)  |
-| `.github/workflows/audit-repair.yml`                                | Repair loop and the status comment                                |
-| `.github/actions/claude-sandbox-setup`                              | Installs Claude Code, its sandbox and the gateway key file        |
-| `.github/actions/claude-sandbox-run`                                | Runs one prompt in the sandbox; shared by the fix and the repair  |
+| Path                                                                        | Purpose                                                           |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `.github/workflows/audit-autofix.yml`                                       | Triage and fix job, then the publish job (push, PR, Slack reply)  |
+| `.github/workflows/audit-repair.yml`                                        | Repair loop and the status comment                                |
+| `.github/actions/claude-sandbox-setup`                                      | Installs Claude Code, its sandbox and the gateway key file        |
+| `.github/actions/claude-sandbox-run`                                        | Runs one prompt in the sandbox; shared by the fix and the repair  |
 | `.github/scripts/audit-autofix/prompt.md`                                   | Agent prompt for the fix                                          |
 | `.github/scripts/audit-autofix/repair-prompt.md`                            | Agent prompt for a repair                                         |
 | `.github/scripts/audit-autofix/progress.jq`                                 | Filter that prints the agent's progress to the log                |
