@@ -340,7 +340,7 @@ jobs:
           elif [ "$CHANGED" = true ] && [ "$DRY_RUN" = true ]; then outcome=dry-run
           elif [ "$CHANGED" = true ]; then outcome=ready
           elif [ "$ACTION" = needs-human ] || [ "$ACTION" = none ]; then outcome="$ACTION"
-          # The report job makes the rerun, so it has the token that can start workflow_run events.
+          # The report job makes the rerun; this job has no actions: write.
           elif [ "$ACTION" = retry ] && [ "$DRY_RUN" != true ]; then outcome=retry
           fi
           echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
@@ -566,3 +566,4 @@ jobs:
           BRANCH: ${{ needs.repair.outputs.head-branch }}
           OUTCOME: ${{ steps.settle.outputs.outcome }}
         run: node .github/scripts/audit-autofix/audit-slack-reply.mts --kind stopped --branch "$BRANCH" --outcome "${OUTCOME:-unfinished}" --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
