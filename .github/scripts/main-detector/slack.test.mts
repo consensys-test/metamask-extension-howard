@@ -1,3 +1,4 @@
+import { describe, expect, it } from '@jest/globals';
 import type { BatchScores, Decision, Finding } from './score.mts';
 import { buildSlackMessage } from './slack.mts';
 
