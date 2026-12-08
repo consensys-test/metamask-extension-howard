@@ -322,10 +322,10 @@ describe('buildSlackMessage improvements and teams', () => {
     expect(text).not.toContain('*D*');
   });
 
-  it.each([
+  it.each<[string, 'quiet' | 'loud', 'slower' | 'faster']>([
     ['a medium slowdown', 'quiet', 'slower'],
     ['a large improvement', 'loud', 'faster'],
-  ] as const)('does not tag teams for %s', (_label, level, direction) => {
+  ])('does not tag teams for %s', (_label, level, direction) => {
     const text = render(
       build(
         {
