@@ -59,7 +59,9 @@ async function main(): Promise<void> {
     try {
       react(repository, commentId, content);
     } catch (error) {
-      console.log(`::warning::Could not react to the comment: ${error}`);
+      console.log(
+        `::warning::Could not react to the comment: ${String(error)}`,
+      );
     }
   };
 
@@ -137,7 +139,9 @@ async function main(): Promise<void> {
     try {
       collapseComment(comment.nodeId);
     } catch (error) {
-      console.log(`::warning::Could not collapse an earlier comment: ${error}`);
+      console.log(
+        `::warning::Could not collapse an earlier comment: ${String(error)}`,
+      );
     }
   }
   tryReact('+1');

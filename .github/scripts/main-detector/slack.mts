@@ -276,8 +276,10 @@ export function buildSlackMessage(input: SlackInput): SlackPayload {
   } else if (slower.some((f) => f.level === 'loud')) {
     headline = 'a large performance change';
   }
-  const icon =
-    improvementOnly && real ? (loud ? ':star2:' : ':star:') : ':warning:';
+  let icon = ':warning:';
+  if (improvementOnly && real) {
+    icon = loud ? ':star2:' : ':star:';
+  }
 
   const section = (text: string): AnyBlock => ({
     type: 'section',

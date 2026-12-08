@@ -99,7 +99,7 @@ async function main(): Promise<void> {
   try {
     teams = await findTeams(plan);
   } catch (error) {
-    console.log(`::warning::Could not look up teams: ${error}`);
+    console.log(`::warning::Could not look up teams: ${String(error)}`);
   }
 
   console.log(`Teams: ${JSON.stringify(teams)}`);
