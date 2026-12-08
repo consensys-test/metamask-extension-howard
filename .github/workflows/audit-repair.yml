@@ -402,7 +402,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      actions: read
+      actions: write
       issues: read
       pull-requests: write
       id-token: write
@@ -451,17 +451,8 @@ jobs:
         working-directory: tree
         run: node "$GITHUB_WORKSPACE/.github/scripts/audit-autofix/audit-age-check.mts" --out "$GITHUB_WORKSPACE/.tmp/age-check.md"
 
-      # A rerun made with GITHUB_TOKEN would not start the workflow_run events that carry the result forward.
-      # It lives in this job so no step that runs the agent or the branch can reach the token exchange.
-      - name: Get token for the rerun
-        id: rerun-token
-        if: ${{ needs.repair.outputs.outcome == 'retry' && github.repository == 'MetaMask/metamask-extension' && vars.TOKEN_EXCHANGE_URL != '' }}
-        uses: MetaMask/github-tools/.github/actions/get-token@v1
-        with:
-          token-exchange-url: ${{ vars.TOKEN_EXCHANGE_URL }}
-          permissions: |
-            actions: write
-
+      # The job's own token is enough: triage-and-retry-system.yml reruns Main the same way and the
+      # rerun's completion still fires workflow_run.
       - name: Rerun the failed jobs once
         id: rerun
         if: ${{ needs.repair.outputs.outcome == 'retry' }}
@@ -469,16 +460,8 @@ jobs:
         env:
           RUN_ID: ${{ needs.repair.outputs.run-id }}
           ATTEMPT: ${{ needs.repair.outputs.attempt }}
-          # TEMPORARY (PAT 2/3): the AUDIT_AUTOFIX_PAT fallback here and on the github-token line below;
-          # same removal as PAT 1/3.
-          HAS_TOKEN: ${{ steps.rerun-token.outputs.token != '' || secrets.AUDIT_AUTOFIX_PAT != '' }}
         with:
-          github-token: ${{ steps.rerun-token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
           script: |
-            if (process.env.HAS_TOKEN !== 'true') {
-              core.setFailed('No token for the rerun: the App token exchange gave none and AUDIT_AUTOFIX_PAT is not set.');
-              return;
-            }
             const params = { ...context.repo, run_id: Number(process.env.RUN_ID) };
             const { data: run } = await github.rest.actions.getWorkflowRun(params);
             // triage-and-retry-system.yml also reruns flaky PR runs; do not start a second rerun.
@@ -510,7 +493,7 @@ jobs:
         if: ${{ needs.repair.outputs.outcome == 'ready' }}
         working-directory: tree
         env:
-          # TEMPORARY (PAT 3/3): the AUDIT_AUTOFIX_PAT fallback; same removal as PAT 1/3. A push with
+          # TEMPORARY (PAT 2/2): the AUDIT_AUTOFIX_PAT fallback; same removal as PAT 1/2. A push with
           # the default token would not start CI again, so upstream relies on the exchanged token.
           GH_TOKEN: ${{ steps.token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
           HEAD_BRANCH: ${{ needs.repair.outputs.head-branch }}
