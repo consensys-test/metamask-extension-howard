@@ -55,6 +55,12 @@ const RULES: Rule[] = [
   { kind: 'cascade', job: /\bCI status gate\b|^all-jobs-pass$/iu },
   // Needs a token exchange that a branch or fork run may lack; no dependency change causes it.
   { kind: 'cascade', job: /^Publish prerelease\b/iu },
+  // Stays red while an advisory the autofix cannot fix remains (a major jump); the repair loop cannot change that.
+  {
+    kind: 'cascade',
+    job: /Repository health checks$/iu,
+    step: /^Audit --/iu,
+  },
   // `yarn --immutable` itself fails when a package has no allowScripts entry, so every job dies in setup.
   {
     kind: 'allow-scripts',

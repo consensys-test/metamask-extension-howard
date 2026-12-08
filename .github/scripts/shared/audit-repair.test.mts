@@ -63,6 +63,15 @@ describe('classifyJob', () => {
     ).toBe('cascade');
   });
 
+  it('ignores the audit steps of the health check', () => {
+    expect(
+      classifyJob({
+        ...health,
+        failedSteps: ['Audit -- diff against baseline'],
+      }),
+    ).toBe('cascade');
+  });
+
   it('classifies a lint job that ran out of heap by its log', () => {
     expect(
       classifyJob({
@@ -186,6 +195,15 @@ describe('decideRepair', () => {
     expect(plan.deferred).toStrictEqual(
       expect.arrayContaining(['lavamoat-policy', 'depcheck', 'lint', 'e2e']),
     );
+  });
+
+  it('reaches the LLM repair for lint while the audit step stays red', () => {
+    const audit = {
+      ...health,
+      failedSteps: ['Audit -- diff against baseline'],
+    };
+
+    expect(decide([lint, audit, gate])).toMatchObject({ action: 'llm' });
   });
 
   it('applies the policy repair when nothing else changes the tree', () => {
