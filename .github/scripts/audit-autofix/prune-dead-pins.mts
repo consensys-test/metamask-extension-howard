@@ -2,7 +2,7 @@
 // nothing references. A pin only counts as dead when removing every dead pin at once leaves
 // `yarn.lock` byte for byte unchanged; otherwise nothing is removed and the report says so.
 //
-// Usage: yarn tsx .github/scripts/prune-dead-pins.mts [--out <file>]
+// Usage: yarn tsx .github/scripts/audit-autofix/prune-dead-pins.mts [--out <file>]
 import {
   existsSync,
   readdirSync,
@@ -10,10 +10,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { argValue } from './shared/cli.mts';
-import { updateLockfile, writePackageJson } from './shared/yarn-cli.mts';
-import { deadPins, unreferencedPatches } from './shared/dead-pins.mts';
-import { parseLockfile } from './shared/lockfile-churn.mts';
+import { argValue } from '../shared/cli.mts';
+import { updateLockfile, writePackageJson } from '../shared/yarn-cli.mts';
+import { deadPins, unreferencedPatches } from '../shared/dead-pins.mts';
+import { parseLockfile } from '../shared/lockfile-churn.mts';
 
 const PATCH_DIR = '.yarn/patches';
 type PackageJson = Record<string, unknown> & {

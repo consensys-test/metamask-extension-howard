@@ -1,17 +1,17 @@
 // Fails when the changes in the working tree (staged or not, against HEAD) are not an acceptable
 // audit patch: paths outside the allowed set, a symlink, a package.json or yarn.lock that adds a
 // non-registry source, a new package allowed to run scripts, or a patch file that is not a Git diff.
-//   node .github/scripts/audit-patch-guard.mts
+//   node .github/scripts/audit-autofix/audit-patch-guard.mts
 // Runs in the trusted jobs that hold a push token, so it imports nothing that needs an install.
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { classifyPaths, parsePorcelain } from './shared/audit-autofix.mts';
-import { git, lockfileDiff } from './shared/cli.mts';
+import { classifyPaths, parsePorcelain } from '../shared/audit-autofix.mts';
+import { git, lockfileDiff } from '../shared/cli.mts';
 import {
   checkLockfileDiff,
   checkPackageJson,
   patchFileError,
   type PackageJson,
-} from './shared/patch-guard.mts';
+} from '../shared/patch-guard.mts';
 
 const { allowed, forbidden } = classifyPaths(
   parsePorcelain(git('status', '--porcelain=v1', '-uall')),

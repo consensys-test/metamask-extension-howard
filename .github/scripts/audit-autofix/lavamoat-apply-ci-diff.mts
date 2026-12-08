@@ -2,16 +2,16 @@
 // downloaded into --dir) and checks each file ends up byte-identical to CI's result.
 // Local `yarn lavamoat:auto` is unreliable, so CI's own diff is the source of truth.
 //
-// Usage: yarn tsx .github/scripts/lavamoat-apply-ci-diff.mts --dir <patch-dir>
+// Usage: yarn tsx .github/scripts/audit-autofix/lavamoat-apply-ci-diff.mts --dir <patch-dir>
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { argValue } from './shared/cli.mts';
+import { argValue } from '../shared/cli.mts';
 import {
   hashMismatches,
   parsePatchFiles,
   unexpectedPaths,
-} from './shared/lavamoat-patch.mts';
+} from '../shared/lavamoat-patch.mts';
 
 const git = (...args: string[]): string =>
   execFileSync('git', args, { encoding: 'utf8' }).trim();

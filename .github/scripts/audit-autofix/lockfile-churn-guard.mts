@@ -3,16 +3,16 @@
 // Production packages that a targeted package depends on may move; they are listed
 // (with major jumps and extra versions marked) for the PR body via --out.
 //
-// Usage: node .github/scripts/lockfile-churn-guard.mts --before <yarn.lock> --after <yarn.lock> --targets a,b [--package-json <file>] [--out <file>]
+// Usage: node .github/scripts/audit-autofix/lockfile-churn-guard.mts --before <yarn.lock> --after <yarn.lock> --targets a,b [--package-json <file>] [--out <file>]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { argValue, requiredArg } from './shared/cli.mts';
+import { argValue, requiredArg } from '../shared/cli.mts';
 import {
   computeChurn,
   movedWithTargets,
   parseLockfile,
   riskyChanges,
   type PackageChange,
-} from './shared/lockfile-churn.mts';
+} from '../shared/lockfile-churn.mts';
 
 const describe = ({
   name,

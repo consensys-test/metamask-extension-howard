@@ -1,9 +1,9 @@
 name: Audit repair
 
 # Repairs a failed `Main` run on the `audit-autofix` branch with the deterministic steps of
-# `.github/scripts/audit-repair.mts plan` (allowScripts, dedupe, LavaMoat policy) and pushes
+# `.github/scripts/audit-autofix/audit-repair.mts plan` (allowScripts, dedupe, LavaMoat policy) and pushes
 # one commit, so CI runs again. A failure that needs a code change goes to a sandboxed agent
-# (Claude Code through LiteLLM) with `.github/audit-autofix/repair-prompt.md`; the workflow then
+# (Claude Code through LiteLLM) with `.github/scripts/audit-autofix/repair-prompt.md`; the workflow then
 # re-runs the failing check itself before it pushes. Anything else is only reported.
 # The scripts and prompts run from the default branch (`.tmp/trusted`), never from the branch under repair.
 
@@ -120,7 +120,6 @@ jobs:
           sparse-checkout: |
             .github/actions
             .github/scripts
-            .github/audit-autofix
           persist-credentials: false
 
       # The planner imports packages from node_modules, so install first. A stale allowScripts entry
@@ -146,7 +145,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/compare/$DEFAULT_BRANCH...$HEAD_SHA" > "$WORK_DIR/compare.json"
           base=$(jq -r .merge_base_commit.sha "$WORK_DIR/compare.json")
           # Only repairs after the last autofix commit count: a rolling autofix run resets the cap.
-          node .tmp/trusted/.github/scripts/audit-repair.mts history --compare "$WORK_DIR/compare.json" >> "$GITHUB_OUTPUT"
+          node .tmp/trusted/.github/scripts/audit-autofix/audit-repair.mts history --compare "$WORK_DIR/compare.json" >> "$GITHUB_OUTPUT"
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 origin "$base"
@@ -167,7 +166,7 @@ jobs:
           if [ -n "$PREVIOUS_SIGNATURE" ]; then
             args+=(--previous-signature "$PREVIOUS_SIGNATURE")
           fi
-          node .tmp/trusted/.github/scripts/audit-repair.mts "${args[@]}" > "$WORK_DIR/plan.json"
+          node .tmp/trusted/.github/scripts/audit-autofix/audit-repair.mts "${args[@]}" > "$WORK_DIR/plan.json"
           jq '.plan' "$WORK_DIR/plan.json"
           {
             echo "action=$(jq -r .plan.action "$WORK_DIR/plan.json")"
@@ -206,7 +205,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node .tmp/trusted/.github/scripts/audit-repair.mts prepare \
+          node .tmp/trusted/.github/scripts/audit-autofix/audit-repair.mts prepare \
             --plan "$WORK_DIR/plan.json" --repo "$GITHUB_REPOSITORY" \
             --base-package "$WORK_DIR/package.base.json" --base-lock "$WORK_DIR/yarn.base.lock"
           echo "kinds=$(jq -c .kinds .tmp/audit-autofix/repair/failure.json)" >> "$GITHUB_OUTPUT"
@@ -225,8 +224,8 @@ jobs:
         continue-on-error: true
         uses: ./.tmp/trusted/.github/actions/claude-sandbox-run
         with:
-          prompt-file: .tmp/trusted/.github/audit-autofix/repair-prompt.md
-          progress-file: .tmp/trusted/.github/audit-autofix/progress.jq
+          prompt-file: .tmp/trusted/.github/scripts/audit-autofix/repair-prompt.md
+          progress-file: .tmp/trusted/.github/scripts/audit-autofix/progress.jq
           timeout: 36m
 
       # The checks below run outside the sandbox; the key must not outlive the agent.
@@ -248,7 +247,7 @@ jobs:
           yarn install --mode=skip-build || true
           yarn allow-scripts auto
           code=0
-          node .tmp/trusted/.github/scripts/allow-scripts-reconcile.mts \
+          node .tmp/trusted/.github/scripts/audit-autofix/allow-scripts-reconcile.mts \
             --base "$WORK_DIR/package.base.json" --auto package.json \
             --before "$WORK_DIR/yarn.base.lock" --after yarn.lock \
             --out "$WORK_DIR/allow-scripts.json" || code=$?
@@ -277,7 +276,7 @@ jobs:
 
       - name: Apply the LavaMoat policy diffs
         if: ${{ steps.plan.outputs.action == 'repair' && contains(fromJSON(steps.plan.outputs.steps), 'lavamoat-policy') }}
-        run: node .tmp/trusted/.github/scripts/lavamoat-apply-ci-diff.mts --dir "$WORK_DIR/policy-diffs"
+        run: node .tmp/trusted/.github/scripts/audit-autofix/lavamoat-apply-ci-diff.mts --dir "$WORK_DIR/policy-diffs"
 
       - name: Verify the repaired tree
         id: changes
@@ -291,7 +290,7 @@ jobs:
             yarn dedupe --check
           fi
           # The paths and content the autofix workflow may change; the lint proof below runs this package.json's scripts.
-          node .tmp/trusted/.github/scripts/audit-patch-guard.mts
+          node .tmp/trusted/.github/scripts/audit-autofix/audit-patch-guard.mts
           # New patch files are untracked, so mark them before diffing; the report job applies this patch.
           git ls-files --others --exclude-standard -z -- .yarn/patches lavamoat/webpack | xargs -0 -r git add -N --
           if git diff --quiet; then
@@ -380,7 +379,7 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          node .github/scripts/audit-repair-report.mts --repo "$GITHUB_REPOSITORY" --branch "$BRANCH" --run-id "$RUN_ID" --sha "$HEAD_SHA" \
+          node .github/scripts/audit-autofix/audit-repair-report.mts --repo "$GITHUB_REPOSITORY" --branch "$BRANCH" --run-id "$RUN_ID" --sha "$HEAD_SHA" \
             --repairs 0 --cap "$REPAIR_CAP" --outcome green \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
@@ -391,7 +390,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: node .github/scripts/audit-slack-reply.mts --kind 'done' --branch "$BRANCH" --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        run: node .github/scripts/audit-autofix/audit-slack-reply.mts --kind 'done' --branch "$BRANCH" --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   # Its own job: no agent code runs here, so the token that can push and comment is never next to
   # it. The repair job hands over a patch and an outcome; this job pushes it and reports.
@@ -445,12 +444,12 @@ jobs:
         run: |
           git apply --index "$GITHUB_WORKSPACE/.tmp/report-in/audit-repair/repair.patch"
           # The repair job checks the same, but next to the agent; check again where the token lives.
-          node "$GITHUB_WORKSPACE/.github/scripts/audit-patch-guard.mts"
+          node "$GITHUB_WORKSPACE/.github/scripts/audit-autofix/audit-patch-guard.mts"
 
       - name: Check the age of the new versions
         if: ${{ needs.repair.outputs.outcome == 'ready' }}
         working-directory: tree
-        run: node "$GITHUB_WORKSPACE/.github/scripts/audit-age-check.mts" --out "$GITHUB_WORKSPACE/.tmp/age-check.md"
+        run: node "$GITHUB_WORKSPACE/.github/scripts/audit-autofix/audit-age-check.mts" --out "$GITHUB_WORKSPACE/.tmp/age-check.md"
 
       # A rerun made with GITHUB_TOKEN would not start the workflow_run events that carry the result forward.
       # It lives in this job so no step that runs the agent or the branch can reach the token exchange.
@@ -574,7 +573,7 @@ jobs:
           if [ -n "$SHA" ]; then args+=(--sha "$SHA"); fi
           if [ -s "$GITHUB_WORKSPACE/.tmp/age-check.md" ]; then args+=(--append "$GITHUB_WORKSPACE/.tmp/age-check.md"); fi
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
-          node .github/scripts/audit-repair-report.mts "${args[@]}"
+          node .github/scripts/audit-autofix/audit-repair-report.mts "${args[@]}"
 
       - name: Reply to the audit post
         if: ${{ always() && env.DRY_RUN != 'true' && contains(fromJSON('["needs-human","none","agent-failed","verify-failed","proof-failed","push-failed","no-change","unfinished"]'), steps.settle.outputs.outcome) }}
@@ -583,4 +582,4 @@ jobs:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           BRANCH: ${{ needs.repair.outputs.head-branch }}
           OUTCOME: ${{ steps.settle.outputs.outcome }}
-        run: node .github/scripts/audit-slack-reply.mts --kind stopped --branch "$BRANCH" --outcome "${OUTCOME:-unfinished}" --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        run: node .github/scripts/audit-autofix/audit-slack-reply.mts --kind stopped --branch "$BRANCH" --outcome "${OUTCOME:-unfinished}" --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

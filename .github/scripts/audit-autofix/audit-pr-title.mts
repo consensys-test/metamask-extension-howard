@@ -1,15 +1,15 @@
 // Prints the title for the audit autofix PR: the base title plus one `cp-<version>` token for every
 // release branch that is not merged into `stable` yet. With --current <title>, prints nothing when a
 // person has edited the title, so a rolling run leaves it alone.
-//   node .github/scripts/audit-pr-title.mts [--current <title>]
+//   node .github/scripts/audit-autofix/audit-pr-title.mts [--current <title>]
 // Runs in the trusted publish job, so it imports nothing that needs an install.
-import { argValue } from './shared/cli.mts';
+import { argValue } from '../shared/cli.mts';
 import {
   isGeneratedTitle,
   prTitle,
   unmergedReleases,
-} from './shared/audit-autofix.mts';
-import { ghApi } from './shared/gh-api.mts';
+} from '../shared/audit-autofix.mts';
+import { ghApi } from '../shared/gh-api.mts';
 
 const STABLE_BRANCH = 'stable';
 const repo = process.env.GH_REPO ?? process.env.GITHUB_REPOSITORY;

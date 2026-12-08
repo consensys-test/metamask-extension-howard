@@ -3,10 +3,10 @@
 // --print-config` loads the config and every plugin in about 3 s, where linting even one file
 // takes about a minute. Rule findings, types and tests are left to CI.
 //
-// Usage: yarn tsx .github/scripts/tooling-smoke.mts   (needs an installed node_modules)
+// Usage: yarn tsx .github/scripts/audit-autofix/tooling-smoke.mts   (needs an installed node_modules)
 import { execFileSync } from 'node:child_process';
-import { yarn } from './shared/yarn-cli.mts';
-import { pickSmokeFile } from './shared/tooling-smoke.mts';
+import { yarn } from '../shared/yarn-cli.mts';
+import { pickSmokeFile } from '../shared/tooling-smoke.mts';
 
 function run(name: string, args: string[]): boolean {
   const started = Date.now();

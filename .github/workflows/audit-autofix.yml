@@ -34,7 +34,7 @@ on:
       - trigger-ci-audit-autofix
     paths:
       - .github/workflows/audit-autofix.yml
-      - .github/audit-autofix/**
+      - .github/scripts/audit-autofix/**
 
 permissions: {}
 
@@ -115,7 +115,6 @@ jobs:
           sparse-checkout: |
             .github/scripts
             .github/actions
-            .github/audit-autofix
           persist-credentials: false
 
       - name: Audit the current checkout
@@ -133,7 +132,7 @@ jobs:
         run: |
           args=(--issues "$ISSUES")
           if [ -n "$ROLLING_PR" ]; then args+=(--rolling-pr "$ROLLING_PR"); fi
-          yarn tsx .tmp/trusted/.github/scripts/audit-autofix.mts select "${args[@]}"
+          yarn tsx .tmp/trusted/.github/scripts/audit-autofix/audit-autofix.mts select "${args[@]}"
 
       # The files of the earlier rounds on this PR, so the agent and the description cover them all.
       - name: Fetch the earlier autofix runs
@@ -141,11 +140,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ROLLING_PR: ${{ steps.open-pr.outputs.number }}
-        run: yarn tsx .tmp/trusted/.github/scripts/audit-autofix.mts previous --pr "$ROLLING_PR"
+        run: yarn tsx .tmp/trusted/.github/scripts/audit-autofix/audit-autofix.mts previous --pr "$ROLLING_PR"
 
       - name: Build the per-consumer fix table
         if: ${{ steps.select.outputs.has-work == 'true' }}
-        run: yarn tsx .tmp/trusted/.github/scripts/audit-consumers.mts --audit "$WORK_DIR/audit-before.json" --out "$WORK_DIR/consumers.md"
+        run: yarn tsx .tmp/trusted/.github/scripts/audit-autofix/audit-consumers.mts --audit "$WORK_DIR/audit-before.json" --out "$WORK_DIR/consumers.md"
 
       - name: Set up the Claude Code sandbox
         if: ${{ steps.select.outputs.has-work == 'true' }}
@@ -161,8 +160,8 @@ jobs:
         continue-on-error: true
         uses: ./.tmp/trusted/.github/actions/claude-sandbox-run
         with:
-          prompt-file: .tmp/trusted/.github/audit-autofix/prompt.md
-          progress-file: .tmp/trusted/.github/audit-autofix/progress.jq
+          prompt-file: .tmp/trusted/.github/scripts/audit-autofix/prompt.md
+          progress-file: .tmp/trusted/.github/scripts/audit-autofix/progress.jq
           timeout: 38m
 
       # The checks below run outside the sandbox; the key must not outlive the agent.
@@ -182,7 +181,7 @@ jobs:
         if: ${{ steps.select.outputs.has-work == 'true' }}
         run: |
           code=0
-          yarn tsx .tmp/trusted/.github/scripts/audit-autofix.mts gate || code=$?
+          yarn tsx .tmp/trusted/.github/scripts/audit-autofix/audit-autofix.mts gate || code=$?
           echo "changed=$([ "$code" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "gate exit code: $code"
           [ "$code" = 0 ] || [ "$code" = 3 ]
@@ -224,11 +223,11 @@ jobs:
       # A named-issue run skips this, so a minimal PR stays minimal.
       - name: Remove dead pins and unused patches
         if: ${{ steps.gate.outputs.changed == 'true' && (inputs.issues || 'open') == 'open' }}
-        run: yarn tsx .tmp/trusted/.github/scripts/prune-dead-pins.mts --out "$WORK_DIR/dead-pins.md"
+        run: yarn tsx .tmp/trusted/.github/scripts/audit-autofix/prune-dead-pins.mts --out "$WORK_DIR/dead-pins.md"
 
       - name: Sort the resolutions
         if: ${{ steps.gate.outputs.changed == 'true' }}
-        run: yarn tsx .tmp/trusted/.github/scripts/resolutions-lint.mts --base "$WORK_DIR/package.base.json" --fix
+        run: yarn tsx .tmp/trusted/.github/scripts/audit-autofix/resolutions-lint.mts --base "$WORK_DIR/package.base.json" --fix
 
       - name: Repair allowScripts and check the install
         id: verify
@@ -238,7 +237,7 @@ jobs:
           yarn install --mode=skip-build || true
           yarn allow-scripts auto
           code=0
-          yarn tsx .tmp/trusted/.github/scripts/allow-scripts-reconcile.mts \
+          yarn tsx .tmp/trusted/.github/scripts/audit-autofix/allow-scripts-reconcile.mts \
             --base "$WORK_DIR/package.base.json" --auto package.json \
             --before "$WORK_DIR/yarn.base.lock" --after yarn.lock \
             --out "$WORK_DIR/allow-scripts.json" || code=$?
@@ -257,21 +256,21 @@ jobs:
       # Content, where the path gate above only looks at names. The publish job runs the same check.
       - name: Check what the changes say
         if: ${{ steps.gate.outputs.changed == 'true' }}
-        run: node .tmp/trusted/.github/scripts/audit-patch-guard.mts
+        run: node .tmp/trusted/.github/scripts/audit-autofix/audit-patch-guard.mts
 
       - name: Smoke-test the lint and dependency tooling
         if: ${{ steps.gate.outputs.changed == 'true' }}
-        run: yarn tsx .tmp/trusted/.github/scripts/tooling-smoke.mts
+        run: yarn tsx .tmp/trusted/.github/scripts/audit-autofix/tooling-smoke.mts
 
       - name: Check lockfile churn and resolutions
         if: ${{ steps.gate.outputs.changed == 'true' }}
         run: |
           test -s "$WORK_DIR/targets.txt"
-          yarn tsx .tmp/trusted/.github/scripts/lockfile-churn-guard.mts \
+          yarn tsx .tmp/trusted/.github/scripts/audit-autofix/lockfile-churn-guard.mts \
             --before "$WORK_DIR/yarn.base.lock" --after yarn.lock \
             --targets "$(cat "$WORK_DIR/targets.txt" .tmp/audit-autofix-previous/targets.txt 2>/dev/null | sort -u | paste -sd,)" \
             --out "$WORK_DIR/churn.md"
-          yarn tsx .tmp/trusted/.github/scripts/resolutions-lint.mts --base "$WORK_DIR/package.base.json"
+          yarn tsx .tmp/trusted/.github/scripts/audit-autofix/resolutions-lint.mts --base "$WORK_DIR/package.base.json"
 
       - name: Audit the result and compute the Closes lines
         if: ${{ steps.gate.outputs.changed == 'true' }}
@@ -280,17 +279,17 @@ jobs:
         run: |
           yarn tsx .tmp/trusted/.github/scripts/yarn-audit-and-triage.mts
           cp .tmp/audit-current.json "$WORK_DIR/audit-after.json"
-          yarn tsx .tmp/trusted/.github/scripts/audit-closes.mts --advisories "$WORK_DIR/audit-after.json" | tee "$WORK_DIR/closes.md"
+          yarn tsx .tmp/trusted/.github/scripts/audit-autofix/audit-closes.mts --advisories "$WORK_DIR/audit-after.json" | tee "$WORK_DIR/closes.md"
 
       - name: Test each added resolution
         if: ${{ steps.gate.outputs.changed == 'true' }}
-        run: yarn tsx .tmp/trusted/.github/scripts/resolution-necessity.mts --base "$WORK_DIR/package.base.json" --out "$WORK_DIR/necessity.md"
+        run: yarn tsx .tmp/trusted/.github/scripts/audit-autofix/resolution-necessity.mts --base "$WORK_DIR/package.base.json" --out "$WORK_DIR/necessity.md"
 
       - name: Write the PR body and the patch
         id: body
         if: ${{ steps.gate.outputs.changed == 'true' }}
         run: |
-          yarn tsx .tmp/trusted/.github/scripts/audit-autofix.mts body --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          yarn tsx .tmp/trusted/.github/scripts/audit-autofix/audit-autofix.mts body --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           # New patch files are untracked, so mark them before diffing; the publish job applies this.
           git ls-files --others --exclude-standard -z -- .yarn/patches lavamoat/webpack | xargs -0 -r git add -N --
           git diff --binary -- package.json yarn.lock .yarn/patches lavamoat/webpack > "$WORK_DIR/audit-fix.patch"
@@ -354,12 +353,12 @@ jobs:
         run: |
           git apply --index "$GITHUB_WORKSPACE/$WORK_DIR/audit-fix.patch"
           # The agent job checks the same, but its checks ran next to the agent; check again where the token lives.
-          node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-patch-guard.mts"
+          node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-autofix/audit-patch-guard.mts"
 
       # The agent's own list of bypassed packages cannot be trusted, so npm's publish times decide.
       - name: Check the age of the new versions
         working-directory: tree
-        run: node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-age-check.mts" --out "$GITHUB_WORKSPACE/$WORK_DIR/age-check.md"
+        run: node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-autofix/audit-age-check.mts" --out "$GITHUB_WORKSPACE/$WORK_DIR/age-check.md"
 
       - name: Get token
         id: token
@@ -398,7 +397,7 @@ jobs:
           echo "::add-mask::$auth"
           push() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push "$@"; }
           # The description is the agent's text: only bot issues may be closed, and the trusted checks are added.
-          guard() { GH_TOKEN="$ACTIONS_TOKEN" node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-body-guard.mts" --append "$work/age-check.md" "$@"; }
+          guard() { GH_TOKEN="$ACTIONS_TOKEN" node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-autofix/audit-body-guard.mts" --append "$work/age-check.md" "$@"; }
           # The repair loop counts only its own commits after the last one carrying this trailer.
           commit() { git commit -m 'bump: fix audit advisories' -m "Audit-Autofix: $GITHUB_RUN_ID"; }
           if [ -z "$PR_BRANCH" ]; then
@@ -410,7 +409,7 @@ jobs:
             lease=()
             if [ -n "$old" ]; then lease+=(--force-with-lease="refs/heads/$branch:$old"); fi
             push "${lease[@]}" origin "HEAD:refs/heads/$branch"
-            title=$(node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-pr-title.mts")
+            title=$(node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-autofix/audit-pr-title.mts")
             guard --body "$work/pr-body.md"
             gh pr create --draft --base main --head "$branch" \
               --title "$title" --body-file "$work/pr-body.md"
@@ -435,12 +434,12 @@ jobs:
           fi
           # Read the body right before writing it, so a person's edit is not overwritten.
           gh pr view "$PR_NUMBER" --json body --jq .body > "$work/pr-body-current.md"
-          node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-rolled-body.mts" --dir "$work" --current "$work/pr-body-current.md"
+          node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-autofix/audit-rolled-body.mts" --dir "$work" --current "$work/pr-body-current.md"
           guard --body "$work/pr-body-rolled.md"
           gh pr edit "$PR_NUMBER" --body-file "$work/pr-body-rolled.md"
           # A release cut since the last run adds its cp- token; an edited title stays as it is.
           current_title=$(gh pr view "$PR_NUMBER" --json title --jq .title)
-          title=$(node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-pr-title.mts" --current "$current_title")
+          title=$(node "$GITHUB_WORKSPACE/trusted/.github/scripts/audit-autofix/audit-pr-title.mts" --current "$current_title")
           if [ -n "$title" ] && [ "$title" != "$current_title" ]; then gh pr edit "$PR_NUMBER" --title "$title"; fi
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
@@ -450,4 +449,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-        run: node trusted/.github/scripts/audit-slack-reply.mts --kind opened --branch audit-autofix --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        run: node trusted/.github/scripts/audit-autofix/audit-slack-reply.mts --kind opened --branch audit-autofix --status-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

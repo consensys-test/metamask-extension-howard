@@ -1,12 +1,12 @@
 // Makes a PR description from the agent job safe to publish, in place: every line that would close
 // an issue is dropped unless it closes an open audit bot issue of this repository, and the lines
 // the trusted job worked out itself are appended.
-//   node .github/scripts/audit-body-guard.mts --body <file> [--append <file>]
+//   node .github/scripts/audit-autofix/audit-body-guard.mts --body <file> [--append <file>]
 // Needs GH_TOKEN. Imports nothing that needs an install.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { argValue, currentRepo, requiredArg } from './shared/cli.mts';
-import { fitBody, stripClosingKeywords } from './shared/audit-autofix.mts';
-import { openAuditIssueNumbers } from './shared/audit-issues.mts';
+import { argValue, currentRepo, requiredArg } from '../shared/cli.mts';
+import { fitBody, stripClosingKeywords } from '../shared/audit-autofix.mts';
+import { openAuditIssueNumbers } from '../shared/audit-issues.mts';
 
 const bodyFile = requiredArg('--body');
 const repo = process.env.ISSUES_REPO || currentRepo();

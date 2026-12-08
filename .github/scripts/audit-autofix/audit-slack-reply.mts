@@ -1,18 +1,18 @@
 // Replies in the Slack thread of the audit's post about the issues the autofix PR covers.
-//   node .github/scripts/audit-slack-reply.mts --kind opened|done|stopped --branch audit-autofix
+//   node .github/scripts/audit-autofix/audit-slack-reply.mts --kind opened|done|stopped --branch audit-autofix
 //     [--outcome <name>] [--status-url <url>]
 // Needs GH_TOKEN, GITHUB_REPOSITORY and SLACK_BOT_TOKEN. Never fatal: Slack is only a notification.
-import { argValue, jsonLines } from './shared/cli.mts';
-import { ghApi, headRefFilter } from './shared/gh-api.mts';
-import { BY_AUDIT_BOT, mentionedIssues } from './shared/audit-autofix.mts';
-import { openAuditIssueNumbers } from './shared/audit-issues.mts';
+import { argValue, jsonLines } from '../shared/cli.mts';
+import { ghApi, headRefFilter } from '../shared/gh-api.mts';
+import { BY_AUDIT_BOT, mentionedIssues } from '../shared/audit-autofix.mts';
+import { openAuditIssueNumbers } from '../shared/audit-issues.mts';
 import {
   buildReply,
   groupMention,
   newestThread,
   postSlackMessage,
-} from './shared/audit-slack.mts';
-import type { ReplyInput } from './shared/audit-slack.mts';
+} from '../shared/audit-slack.mts';
+import type { ReplyInput } from '../shared/audit-slack.mts';
 
 async function main(): Promise<void> {
   const token = process.env.SLACK_BOT_TOKEN;

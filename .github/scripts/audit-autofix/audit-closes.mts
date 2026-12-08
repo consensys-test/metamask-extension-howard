@@ -1,17 +1,17 @@
 // Prints the `Closes:` lines for the open audit bot issues whose advisories are all gone.
 //
-// Usage: yarn tsx .github/scripts/audit-closes.mts [--advisories <file>] [--issues <file>]
+// Usage: yarn tsx .github/scripts/audit-autofix/audit-closes.mts [--advisories <file>] [--issues <file>]
 //   --advisories  ParsedAdvisory[] JSON from the audit run on the branch (default: AUDIT_CURRENT_FILE)
 //   --issues      JSON array of { number, body } instead of fetching open issues from GitHub
 import { readFileSync } from 'node:fs';
-import { argValue, currentRepo, readJsonFile } from './shared/cli.mts';
-import { fetchAuditIssues } from './shared/audit-issues.mts';
+import { argValue, currentRepo, readJsonFile } from '../shared/cli.mts';
+import { fetchAuditIssues } from '../shared/audit-issues.mts';
 import {
   computeCloses,
   formatClosesMarkdown,
   type IssueInput,
-} from './shared/audit-closes.mts';
-import { AUDIT_CURRENT_FILE, readAdvisories } from './shared/audit-utils.mts';
+} from '../shared/audit-closes.mts';
+import { AUDIT_CURRENT_FILE, readAdvisories } from '../shared/audit-utils.mts';
 
 function fetchOpenAuditIssues(): IssueInput[] {
   return fetchAuditIssues<IssueInput>(

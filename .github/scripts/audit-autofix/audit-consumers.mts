@@ -3,11 +3,11 @@
 // line, the unaffected release lines of the vulnerable package, and the age-gate state of each fix.
 // The agent works from this table instead of querying the registry by hand.
 //
-// Usage: yarn tsx .github/scripts/audit-consumers.mts [--audit file] [--out file]
+// Usage: yarn tsx .github/scripts/audit-autofix/audit-consumers.mts [--audit file] [--out file]
 import { readFileSync, writeFileSync } from 'node:fs';
 import semver from 'semver';
-import { argValue } from './shared/cli.mts';
-import type { ParsedAdvisory } from './shared/audit-utils.mts';
+import { argValue } from '../shared/cli.mts';
+import type { ParsedAdvisory } from '../shared/audit-utils.mts';
 import {
   findBlockers,
   findConsumers,
@@ -20,8 +20,8 @@ import {
   type ConsumerRow,
   type ConsumerSection,
   type PackageInfo,
-} from './shared/audit-consumers.mts';
-import { parseLockfile } from './shared/lockfile-churn.mts';
+} from '../shared/audit-consumers.mts';
+import { parseLockfile } from '../shared/lockfile-churn.mts';
 
 const WORKSPACE_VERSION = '0.0.0-use.local';
 const CONCURRENCY = 4;

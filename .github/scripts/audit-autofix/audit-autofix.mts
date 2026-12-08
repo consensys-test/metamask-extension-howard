@@ -24,8 +24,8 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { argValue, currentRepo, readJsonFile } from './shared/cli.mts';
-import { computeCloses } from './shared/audit-closes.mts';
+import { argValue, currentRepo, readJsonFile } from '../shared/cli.mts';
+import { computeCloses } from '../shared/audit-closes.mts';
 import {
   advisoriesNamedBy,
   autofixRunIds,
@@ -38,11 +38,11 @@ import {
   parsePorcelain,
   selectIssues,
   type SelectableIssue,
-} from './shared/audit-autofix.mts';
-import { fetchAuditIssues } from './shared/audit-issues.mts';
-import { AUDIT_CURRENT_FILE, readAdvisories } from './shared/audit-utils.mts';
-import { ghApi, headRefFilter } from './shared/gh-api.mts';
-import { retry } from './shared/utils.mts';
+} from '../shared/audit-autofix.mts';
+import { fetchAuditIssues } from '../shared/audit-issues.mts';
+import { AUDIT_CURRENT_FILE, readAdvisories } from '../shared/audit-utils.mts';
+import { ghApi, headRefFilter } from '../shared/gh-api.mts';
+import { retry } from '../shared/utils.mts';
 
 const DIR = '.tmp/audit-autofix';
 // Outside DIR, so the earlier runs' files are not uploaded again with this run.

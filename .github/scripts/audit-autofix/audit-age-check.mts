@@ -1,12 +1,12 @@
 // Checks the lockfile versions a patch adds against npm's publish times and writes the result as
 // PR description lines, so the age gate is verified by the trusted job instead of by the agent.
-//   node .github/scripts/audit-age-check.mts --out <file>
+//   node .github/scripts/audit-autofix/audit-age-check.mts --out <file>
 // Run it where `git diff HEAD -- yarn.lock` shows the patch. Never fatal: a failed lookup is
 // listed as unknown. Imports nothing that needs an install.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { argValue, lockfileDiff, requiredArg } from './shared/cli.mts';
-import { parsePreapproved } from './shared/age-gate.mts';
+import { argValue, lockfileDiff, requiredArg } from '../shared/cli.mts';
+import { parsePreapproved } from '../shared/age-gate.mts';
 import {
   addedVersions,
   ageEvidence,
@@ -14,7 +14,7 @@ import {
   judgeAges,
   type AgeFinding,
   type PackageVersion,
-} from './shared/age-check.mts';
+} from '../shared/age-check.mts';
 
 const REGISTRY = argValue('--registry') ?? 'https://registry.npmjs.org';
 const CONCURRENCY = 6;

@@ -1,10 +1,10 @@
 // Writes <dir>/pr-body-rolled.md for a rolling autofix run: the whole new description when nobody
 // edited the PR body since the last run, otherwise the current body plus this run's section.
-//   node .github/scripts/audit-rolled-body.mts --current <file> [--dir .tmp/audit-autofix]
+//   node .github/scripts/audit-autofix/audit-rolled-body.mts --current <file> [--dir .tmp/audit-autofix]
 // Runs in the trusted publish job, so it imports nothing that needs an install.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { argValue, requiredArg } from './shared/cli.mts';
-import { appendSection, sameBody } from './shared/audit-autofix.mts';
+import { argValue, requiredArg } from '../shared/cli.mts';
+import { appendSection, sameBody } from '../shared/audit-autofix.mts';
 
 const dir = argValue('--dir') ?? '.tmp/audit-autofix';
 const readText = (file: string): string =>

@@ -2,21 +2,21 @@
 //
 // plan: prints what the repair job would do about it (see `decideRepair`). Read-only, so it can
 //   be pointed at any run, including one on another branch.
-//   node .github/scripts/audit-repair.mts plan --run-id <id> --repo <owner/repo>
+//   node .github/scripts/audit-autofix/audit-repair.mts plan --run-id <id> --repo <owner/repo>
 //     [--attempt 1] [--repairs 0] [--cap 3] [--previous-signature <text>]
 //
 // history: prints `repairs=` and `previous-signature=` lines for the repair rounds on a branch,
 //   from the compare API response (`gh api repos/<repo>/compare/main...<sha>`).
-//   node .github/scripts/audit-repair.mts history --compare <compare.json>
+//   node .github/scripts/audit-autofix/audit-repair.mts history --compare <compare.json>
 //
 // prepare: writes the inputs of the LLM repair prompt (failure.json, failure.log, rows.md) from a
 //   plan.json, plus the base files and targets.txt the churn guard needs, next to the out dir.
-//   node .github/scripts/audit-repair.mts prepare --plan <plan.json> --repo <owner/repo>
+//   node .github/scripts/audit-autofix/audit-repair.mts prepare --plan <plan.json> --repo <owner/repo>
 //     --base-package <file> --base-lock <file> [--out-dir .tmp/audit-autofix/repair]
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { argValue, requiredArg } from './shared/cli.mts';
-import { ghApi } from './shared/gh-api.mts';
+import { argValue, requiredArg } from '../shared/cli.mts';
+import { ghApi } from '../shared/gh-api.mts';
 import {
   classifyJob,
   decideRepair,
@@ -25,13 +25,13 @@ import {
   type FailedJob,
   type FailureKind,
   type RepairPlan,
-} from './shared/audit-repair.mts';
+} from '../shared/audit-repair.mts';
 import {
   logExcerpt,
   packageJsonChanges,
   renderRows,
-} from './shared/audit-repair-inputs.mts';
-import { computeChurn, parseLockfile } from './shared/lockfile-churn.mts';
+} from '../shared/audit-repair-inputs.mts';
+import { computeChurn, parseLockfile } from '../shared/lockfile-churn.mts';
 
 type ApiJob = {
   id: number;

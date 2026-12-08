@@ -5,7 +5,7 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 ## How it works
 
 1. `repository-health-checks.yml` audits `main` against the last good baseline and opens a tracking issue for new advisories. It then starts the autofix workflow, and posts to Slack.
-2. `audit-autofix.yml` runs a sandboxed agent (Claude Code through LiteLLM) that edits only the dependency files. Scripts in `.github/scripts` check the result (churn guard, install, tooling smoke test, a re-audit) and write the PR body. It pushes the `audit-autofix` branch, opens a draft PR and labels it `skip-release-validation`. The title carries one `cp-<version>` token for every `release/x.y.z` branch newer than `stable` (`audit-pr-title.mts`); a rolling run adds the token of a release cut since, unless a person edited the title. While that PR is open, later runs add a commit to it and rewrite its description for the whole PR.
+2. `audit-autofix.yml` runs a sandboxed agent (Claude Code through LiteLLM) that edits only the dependency files. Scripts in `.github/scripts/audit-autofix` check the result (churn guard, install, tooling smoke test, a re-audit) and write the PR body. It pushes the `audit-autofix` branch, opens a draft PR and labels it `skip-release-validation`. The title carries one `cp-<version>` token for every `release/x.y.z` branch newer than `stable` (`audit-pr-title.mts`); a rolling run adds the token of a release cut since, unless a person edited the title. While that PR is open, later runs add a commit to it and rewrite its description for the whole PR.
 3. `audit-repair.yml` runs after each `Main` run on `audit-autofix`. A first failure of test jobs is rerun once. Other failures get a deterministic repair (allow-scripts, dedupe, LavaMoat policy) or an agent repair, at most `REPAIR_CAP` rounds (3). A comment on the PR shows the rounds, the outcome and the LLM spend. It stops with `needs-human` when it cannot explain a failure.
 4. The workflows reply in the Slack thread of the audit's post for the newest issue the PR covers: PR opened or updated, Main passing, or the loop stopped. A stopped loop pings `@metamask-extension-platform` (forks write the plain handle without pinging).
 
@@ -23,10 +23,10 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 | `.github/workflows/audit-repair.yml`                                | Repair loop and the status comment                                |
 | `.github/actions/claude-sandbox-setup`                              | Installs Claude Code, its sandbox and the gateway key file        |
 | `.github/actions/claude-sandbox-run`                                | Runs one prompt in the sandbox; shared by the fix and the repair  |
-| `.github/audit-autofix/prompt.md`                                   | Agent prompt for the fix                                          |
-| `.github/audit-autofix/repair-prompt.md`                            | Agent prompt for a repair                                         |
-| `.github/audit-autofix/progress.jq`                                 | Filter that prints the agent's progress to the log                |
-| `.github/scripts/audit-*.mts`, `.github/scripts/shared/audit-*.mts` | Selection, checks, PR body, repair planner, status comment, Slack |
+| `.github/scripts/audit-autofix/prompt.md`                                   | Agent prompt for the fix                                          |
+| `.github/scripts/audit-autofix/repair-prompt.md`                            | Agent prompt for a repair                                         |
+| `.github/scripts/audit-autofix/progress.jq`                                 | Filter that prints the agent's progress to the log                |
+| `.github/scripts/audit-autofix/*.mts`, `.github/scripts/shared/audit-*.mts` | Selection, checks, PR body, repair planner, status comment, Slack |
 
 ## Secrets and variables
 

@@ -1,20 +1,20 @@
 // Posts or updates the audit repair status comment on the PR of the audit-autofix branch.
-//   node .github/scripts/audit-repair-report.mts --repo <owner/repo> --branch <audit-autofix>
+//   node .github/scripts/audit-autofix/audit-repair-report.mts --repo <owner/repo> --branch <audit-autofix>
 //     --run-id <id> --run-url <url> --repairs <n> --cap <n> --outcome <name> [--sha <sha>]
 //     [--in-dir .tmp/report-in] [--append <file of lines the trusted job worked out>] [--dry-run]
 // Sets already-green=true when the comment already ended in green on this --sha and this outcome is green again.
 // A dry run only prints the comment. Reads <in-dir>/audit-repair/plan.json and claude-run.json from the audit-repair artifact when present.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { argValue, jsonLines, requiredArg } from './shared/cli.mts';
-import { ghApi, headRefFilter } from './shared/gh-api.mts';
-import { BY_AUDIT_BOT } from './shared/audit-autofix.mts';
+import { argValue, jsonLines, requiredArg } from '../shared/cli.mts';
+import { ghApi, headRefFilter } from '../shared/gh-api.mts';
+import { BY_AUDIT_BOT } from '../shared/audit-autofix.mts';
 import {
   alreadyGreen,
   buildReport,
   parseAutofixCost,
   parseState,
   REPORT_MARKER,
-} from './shared/audit-repair-report.mts';
+} from '../shared/audit-repair-report.mts';
 
 function readJson<Shape>(path: string): Shape | undefined {
   // A step that died mid-write leaves an empty file, so treat it as missing.
