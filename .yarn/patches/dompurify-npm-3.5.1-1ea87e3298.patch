@@ -1,8 +1,8 @@
 diff --git a/dist/purify.cjs.js b/dist/purify.cjs.js
-index 1dca627f6491690f4a7aa2df365502fb073fe699..4f7d03c03258465a818d53b9f531a9825789682b 100644
+index 81d6afeb3b7ad34a19e4cec54a1b487d502faf6a..5e59a4046c13705923ae32f8c3ee44867eb11a99 100644
 --- a/dist/purify.cjs.js
 +++ b/dist/purify.cjs.js
-@@ -2408,7 +2408,7 @@ function createDOMPurify() {
+@@ -2490,7 +2490,7 @@ function createDOMPurify() {
  		let currentNode = null;
  		let returnNode = null;
  		IS_EMPTY_INPUT = !dirty;
@@ -11,20 +11,20 @@ index 1dca627f6491690f4a7aa2df365502fb073fe699..4f7d03c03258465a818d53b9f531a982
  		if (typeof dirty !== "string" && !_isNode(dirty)) {
  			dirty = stringifyValue(dirty);
  			if (typeof dirty !== "string") throw typeErrorCreate("dirty is not a string, aborting");
-@@ -2441,7 +2441,7 @@ function createDOMPurify() {
- 			inPlaceNodes = _collectLiveNodes(dirty);
+@@ -2524,7 +2524,7 @@ function createDOMPurify() {
  			IN_PLACE_VISITED = setCreate();
+ 			IN_PLACE_RETURNS = mapCreate();
  		} else if (_isNode(dirty)) {
 -			body = _initDocument("<!---->");
 +			body = _initDocument("<!" + "--" + "-->");
- 			importedNode = body.ownerDocument.importNode(dirty, true);
- 			if (importedNode.nodeType === NODE_TYPE.element && importedNode.nodeName === "BODY") body = importedNode;
- 			else if (importedNode.nodeName === "HTML") body = importedNode;
+ 			const scratchDocument = body.ownerDocument;
+ 			importedNode = scratchDocument.importNode(dirty, true);
+ 			const isHtmlElement = importedNode.nodeType === NODE_TYPE.element && _readNamespaceURI(importedNode) === HTML_NAMESPACE;
 diff --git a/dist/purify.es.mjs b/dist/purify.es.mjs
-index c7174af3b3cf80b96179d3a7156c9014d57f1e28..ed32981764fbe725454430a50144ca7cdb81c81d 100644
+index 5055224c9325c1542dcb620933dbf5a12f4f6122..e9f49163fcfd48d7060e468c7c0d0c82cdef7dc4 100644
 --- a/dist/purify.es.mjs
 +++ b/dist/purify.es.mjs
-@@ -2407,7 +2407,7 @@ function createDOMPurify() {
+@@ -2489,7 +2489,7 @@ function createDOMPurify() {
  		let currentNode = null;
  		let returnNode = null;
  		IS_EMPTY_INPUT = !dirty;
@@ -33,20 +33,20 @@ index c7174af3b3cf80b96179d3a7156c9014d57f1e28..ed32981764fbe725454430a50144ca7c
  		if (typeof dirty !== "string" && !_isNode(dirty)) {
  			dirty = stringifyValue(dirty);
  			if (typeof dirty !== "string") throw typeErrorCreate("dirty is not a string, aborting");
-@@ -2440,7 +2440,7 @@ function createDOMPurify() {
- 			inPlaceNodes = _collectLiveNodes(dirty);
+@@ -2523,7 +2523,7 @@ function createDOMPurify() {
  			IN_PLACE_VISITED = setCreate();
+ 			IN_PLACE_RETURNS = mapCreate();
  		} else if (_isNode(dirty)) {
 -			body = _initDocument("<!---->");
 +			body = _initDocument("<!" + "--" + "-->");
- 			importedNode = body.ownerDocument.importNode(dirty, true);
- 			if (importedNode.nodeType === NODE_TYPE.element && importedNode.nodeName === "BODY") body = importedNode;
- 			else if (importedNode.nodeName === "HTML") body = importedNode;
+ 			const scratchDocument = body.ownerDocument;
+ 			importedNode = scratchDocument.importNode(dirty, true);
+ 			const isHtmlElement = importedNode.nodeType === NODE_TYPE.element && _readNamespaceURI(importedNode) === HTML_NAMESPACE;
 diff --git a/dist/purify.js b/dist/purify.js
-index 911e5aa66fb067478a0a3cfbe7d22223b5f8164d..b3d2492440a856e114e7db3682d51f4dbfb1bfcd 100644
+index ef76259d56f78f33655e10d821876d338c5ec43d..4a37c0ddf9027021fd78c3a77e75c27b378d2522 100644
 --- a/dist/purify.js
 +++ b/dist/purify.js
-@@ -2411,7 +2411,7 @@
+@@ -2493,7 +2493,7 @@
  			let currentNode = null;
  			let returnNode = null;
  			IS_EMPTY_INPUT = !dirty;
@@ -55,12 +55,12 @@ index 911e5aa66fb067478a0a3cfbe7d22223b5f8164d..b3d2492440a856e114e7db3682d51f4d
  			if (typeof dirty !== "string" && !_isNode(dirty)) {
  				dirty = stringifyValue(dirty);
  				if (typeof dirty !== "string") throw typeErrorCreate("dirty is not a string, aborting");
-@@ -2444,7 +2444,7 @@
- 				inPlaceNodes = _collectLiveNodes(dirty);
+@@ -2527,7 +2527,7 @@
  				IN_PLACE_VISITED = setCreate();
+ 				IN_PLACE_RETURNS = mapCreate();
  			} else if (_isNode(dirty)) {
 -				body = _initDocument("<!---->");
 +				body = _initDocument("<!" + "--" + "-->");
- 				importedNode = body.ownerDocument.importNode(dirty, true);
- 				if (importedNode.nodeType === NODE_TYPE.element && importedNode.nodeName === "BODY") body = importedNode;
- 				else if (importedNode.nodeName === "HTML") body = importedNode;
+ 				const scratchDocument = body.ownerDocument;
+ 				importedNode = scratchDocument.importNode(dirty, true);
+ 				const isHtmlElement = importedNode.nodeType === NODE_TYPE.element && _readNamespaceURI(importedNode) === HTML_NAMESPACE;
