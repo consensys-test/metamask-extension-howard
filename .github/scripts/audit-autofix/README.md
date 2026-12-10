@@ -48,3 +48,5 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 - The scripts and actions run from a `MetaMask/github-tools` checkout (`TOOLS_REF` in each workflow), the prompts and this repository's own scripts from the commit the workflow came from, never from the PR branch a rolling run checks out. The agent cannot write either checkout: the sandbox makes them read-only for Bash and `Edit` deny rules cover the Write and Edit tools (`deny-write` of `claude-sandbox-run`).
 - A churn guard rejects dependency changes that no selected advisory explains, and a failing check the agent cannot prove it fixed is not pushed.
 - Nothing merges itself. Review the PR description for what changed and what was left for a person.
+
+<!-- fork test branch marker -->
