@@ -34299,6 +34299,7 @@ __metadata:
     ws: "npm:^8.21.0"
     xml2js: "npm:^0.6.2"
     xmldom: "npm:0.1.19"
+    y18n: "npm:3.2.1"
     yaml: "npm:^2.4.1"
     yargs: "npm:^17.7.2"
     yargs-parser: "npm:^21.1.1"
@@ -46748,6 +46749,13 @@ __metadata:
   version: 4.0.2
   resolution: "xtend@npm:4.0.2"
   checksum: 10/ac5dfa738b21f6e7f0dd6e65e1b3155036d68104e67e5d5d1bde74892e327d7e5636a076f625599dc394330a731861e87343ff184b0047fef1360a7ec0a5a36a
+  languageName: node
+  linkType: hard
+
+"y18n@npm:3.2.1":
+  version: 3.2.1
+  resolution: "y18n@npm:3.2.1"
+  checksum: 10/645ec00f3f09072f268d69d6eda4dbba843ae8160ac4afe0d3605eed721b003f602c6cd5be132d1297f085352f124fb27cf4dc7d51353b15592410bfbc5213bf
   languageName: node
   linkType: hard
 

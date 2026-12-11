@@ -43,6 +43,23 @@ import { getGitHubToken } from './shared/github-token.mts';
 /** Max advisories to list per section before truncating. */
 const MAX_LISTED = 20;
 
+// Slack rejects a section whose text is over 3,000 characters (`invalid_blocks`); the rest is the heading and the overflow note.
+const SLACK_LIST_BUDGET = 2800;
+
+/** The advisory lines that fit one Slack section after its heading, at most `MAX_LISTED`. */
+function fitSlackList(heading: string, lines: string[]): string[] {
+  const shown: string[] = [];
+  let length = heading.length;
+  for (const line of lines.slice(0, MAX_LISTED)) {
+    if (length + line.length + 1 > SLACK_LIST_BUDGET) {
+      break;
+    }
+    shown.push(line);
+    length += line.length + 1;
+  }
+  return shown;
+}
+
 /** Max characters for the native tree in a GitHub issue body. */
 const MAX_ISSUE_BODY_TREE = 50_000;
 
@@ -802,29 +819,34 @@ async function postSlackNotification(
   ];
 
   if (blockingAdvisories.length > 0) {
-    const shown = blockingAdvisories.slice(0, MAX_LISTED);
+    const heading = ':red_circle: *Release-blocking* (production, moderate+)';
+    const shown = fitSlackList(
+      heading,
+      blockingAdvisories.map((a) => formatAdvisory(a, false)),
+    );
     const overflow = blockingAdvisories.length - shown.length;
     sections.push({
       type: 'section',
       text: {
         type: 'mrkdwn',
-        text: `:red_circle: *Release-blocking* (production, moderate+)\n${shown
-          .map((a) => formatAdvisory(a, false))
-          .join('\n')}${overflow > 0 ? `\n_…and ${overflow} more_` : ''}`,
+        text: `${heading}\n${shown.join('\n')}${overflow > 0 ? `\n_…and ${overflow} more_` : ''}`,
       },
     });
   }
 
   if (informational.length > 0) {
-    const shown = informational.slice(0, MAX_LISTED);
+    const heading =
+      ':large_blue_circle: *Informational* (dev-only or low severity)';
+    const shown = fitSlackList(
+      heading,
+      informational.map((a) => formatAdvisory(a, true)),
+    );
     const overflow = informational.length - shown.length;
     sections.push({
       type: 'section',
       text: {
         type: 'mrkdwn',
-        text: `:large_blue_circle: *Informational* (dev-only or low severity)\n${shown
-          .map((a) => formatAdvisory(a, true))
-          .join('\n')}${overflow > 0 ? `\n_…and ${overflow} more_` : ''}`,
+        text: `${heading}\n${shown.join('\n')}${overflow > 0 ? `\n_…and ${overflow} more_` : ''}`,
       },
     });
   }
