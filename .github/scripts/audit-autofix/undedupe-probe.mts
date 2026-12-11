@@ -15,7 +15,8 @@ if (!baseStanza || !lockStanza) {
   throw new Error('unrs-resolver stanza not found in the base or current lockfile');
 }
 if (baseStanza === lockStanza) {
-  throw new Error('the lockfile already has the base unrs-resolver stanza; nothing to undo');
+  console.log('the agent left the base unrs-resolver stanza; nothing to undo');
+} else {
+  fs.writeFileSync(lockPath, lock.replace(lockStanza, baseStanza));
+  console.log('restored the base unrs-resolver stanza');
 }
-fs.writeFileSync(lockPath, lock.replace(lockStanza, baseStanza));
-console.log('restored the base unrs-resolver stanza');
