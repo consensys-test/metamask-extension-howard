@@ -20,6 +20,11 @@ on:
         description: 'Read the issues from this repository (a fork one-off on the real bot issues); empty for this repository'
         default: ''
         type: string
+      # TEMPORARY (undedupe probe 1/3): delete this input, the step below and undedupe-probe.mts.
+      undedupe-probe:
+        description: 'Test only: undo the agent dedupe of unrs-resolver so the repair after dedupe runs'
+        default: false
+        type: boolean
       rolling-retry:
         description: 'Set by the workflow when it starts itself again after the branch moved; leave at 0'
         default: '0'
@@ -274,6 +279,14 @@ jobs:
       - name: Sort the resolutions
         if: ${{ steps.gate.outputs.changed == 'true' }}
         run: node .tmp/github-tools/.github/scripts/audit-autofix/resolutions-lint.mts --base "$WORK_DIR/package.base.json" --fix
+
+      # TEMPORARY (undedupe probe 2/3): see the input of the same name.
+      - name: Undo the dedupe of unrs-resolver
+        if: ${{ steps.gate.outputs.changed == 'true' && inputs.undedupe-probe }}
+        run: |
+          node .tmp/trusted/.github/scripts/audit-autofix/undedupe-probe.mts "$WORK_DIR/yarn.base.lock" yarn.lock
+          yarn install --mode=update-lockfile
+          if yarn dedupe --check; then echo "::error::the probe left nothing to dedupe"; exit 1; fi
 
       - name: Repair allowScripts and check the install
         id: verify
