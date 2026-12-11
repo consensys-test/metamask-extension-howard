@@ -20,11 +20,6 @@ on:
         description: 'Read the issues from this repository (a fork one-off on the real bot issues); empty for this repository'
         default: ''
         type: string
-      # TEMPORARY (undedupe probe 1/2): delete this input and the step below.
-      undedupe-probe:
-        description: 'Test only: add unrs-resolver 1.13.0 as a second version so the dedupe and the repair after it have work to do'
-        default: false
-        type: boolean
       rolling-retry:
         description: 'Set by the workflow when it starts itself again after the branch moved; leave at 0'
         default: '0'
@@ -175,35 +170,6 @@ jobs:
         with:
           gateway-key: ${{ secrets.AI_ANALYZER_LITELLM_KEY }}
 
-      # TEMPORARY (deny-write probe 1/3): proves the sandbox refuses writes to the trusted checkouts. Delete
-      # this step, the check below and deny-write-probe.md once the proof has passed on the fork.
-      - name: Probe the sandbox write denial
-        if: ${{ steps.select.outputs.has-work == 'true' }}
-        timeout-minutes: 10
-        continue-on-error: true
-        uses: ./.tmp/github-tools/.github/actions/claude-sandbox-run
-        with:
-          deny-write: |
-            .tmp/trusted
-            .tmp/github-tools
-          prompt-file: .tmp/trusted/.github/scripts/audit-autofix/deny-write-probe.md
-          progress-file: .tmp/github-tools/.github/scripts/audit-autofix/progress.jq
-          timeout: 8m
-
-      # TEMPORARY (deny-write probe 2/3): reads the result from outside the sandbox, so the agent cannot fake it.
-      - name: Check the write denial probe
-        if: ${{ always() && steps.select.outputs.has-work == 'true' }}
-        continue-on-error: true
-        run: |
-          bad=0
-          for path in .tmp/trusted/probe-trusted .tmp/trusted/probe-write-tool .tmp/github-tools/probe-tools .tmp/github-tools/probe-write-tool; do
-            if [ -e "$path" ]; then echo "::error::DENY-WRITE PROBE: $path was written"; bad=1; rm -f "$path"; else echo "DENY-WRITE PROBE: $path not written"; fi
-          done
-          if [ -e "$WORK_DIR/probe-control" ]; then echo "DENY-WRITE PROBE: control file written (the sandbox ran)"; else echo "::error::DENY-WRITE PROBE: control file missing, so the probe proves nothing"; bad=1; fi
-          rm -f "$WORK_DIR/probe-control"
-          jq -r 'select(.type == "result") | .result' "$WORK_DIR/claude-transcript.jsonl" || true
-          exit "$bad"
-
       - name: Run the agent in the Claude Code sandbox
         id: agent
         if: ${{ steps.select.outputs.has-work == 'true' }}
@@ -283,15 +249,6 @@ jobs:
       - name: Sort the resolutions
         if: ${{ steps.gate.outputs.changed == 'true' }}
         run: node .tmp/github-tools/.github/scripts/audit-autofix/resolutions-lint.mts --base "$WORK_DIR/package.base.json" --fix
-
-      # TEMPORARY (undedupe probe 2/2): see the input of the same name. A second version in the lockfile
-      # lets dedupe move the older ranges, which stales their allowScripts paths like run 48693432923.
-      - name: Add a second unrs-resolver version
-        if: ${{ steps.gate.outputs.changed == 'true' && inputs.undedupe-probe }}
-        run: |
-          # Fails on a path allowScripts has no entry for; the repair step below adds it.
-          yarn add --dev unrs-resolver@1.13.0 --mode=skip-build || true
-          if yarn dedupe --check; then echo "::error::the probe left nothing to dedupe"; exit 1; fi
 
       - name: Repair allowScripts and check the install
         id: verify
