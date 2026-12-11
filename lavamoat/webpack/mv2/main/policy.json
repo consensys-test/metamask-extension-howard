@@ -6800,7 +6800,7 @@
         "remote-redux-devtools>redux-devtools-core>get-params": true,
         "remote-redux-devtools>jsan": true,
         "lodash": true,
-        "remote-redux-devtools>redux-devtools-core>nanoid": true,
+        "nanoid": true,
         "remote-redux-devtools>redux-devtools-core>remotedev-serialize": true
       }
     },
