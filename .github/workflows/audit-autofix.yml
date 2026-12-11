@@ -285,7 +285,8 @@ jobs:
         if: ${{ steps.gate.outputs.changed == 'true' && inputs.undedupe-probe }}
         run: |
           node .tmp/trusted/.github/scripts/audit-autofix/undedupe-probe.mts "$WORK_DIR/yarn.base.lock" yarn.lock
-          yarn install --mode=update-lockfile
+          # Fails on a path allowScripts has no entry for; the repair step below adds it.
+          yarn install --mode=update-lockfile || true
           if yarn dedupe --check; then echo "::error::the probe left nothing to dedupe"; exit 1; fi
 
       - name: Repair allowScripts and check the install
