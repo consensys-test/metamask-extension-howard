@@ -279,25 +279,33 @@ jobs:
         id: verify
         if: ${{ steps.gate.outputs.changed == 'true' }}
         run: |
-          # Fails when the agent moved a package to a path allowScripts has no entry for; the next command adds it.
-          yarn install --mode=skip-build || true
-          yarn allow-scripts auto
-          code=0
-          node .tmp/github-tools/.github/scripts/audit-autofix/allow-scripts-reconcile.mts \
-            --base "$WORK_DIR/package.base.json" --auto package.json \
-            --before "$WORK_DIR/yarn.base.lock" --after yarn.lock \
-            --out "$WORK_DIR/allow-scripts.json" || code=$?
-          echo "allow-scripts-reconcile exit code: $code (1 means unrelated entries were dropped)"
-          node -e "
-            const fs = require('fs');
-            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-            pkg.lavamoat.allowScripts = JSON.parse(fs.readFileSync(process.env.WORK_DIR + '/allow-scripts.json', 'utf8'));
-            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
-          "
-          yarn lint:json:fix
-          yarn install --immutable --mode=skip-build
+          repair_allow_scripts() {
+            # Fails when the agent moved a package to a path allowScripts has no entry for; the next command adds it.
+            yarn install --mode=skip-build || true
+            yarn allow-scripts auto
+            local code=0
+            node .tmp/github-tools/.github/scripts/audit-autofix/allow-scripts-reconcile.mts \
+              --base "$WORK_DIR/package.base.json" --auto package.json \
+              --before "$WORK_DIR/yarn.base.lock" --after yarn.lock \
+              --out "$WORK_DIR/allow-scripts.json" || code=$?
+            echo "allow-scripts-reconcile exit code: $code (1 means unrelated entries were dropped)"
+            node -e "
+              const fs = require('fs');
+              const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+              pkg.lavamoat.allowScripts = JSON.parse(fs.readFileSync(process.env.WORK_DIR + '/allow-scripts.json', 'utf8'));
+              fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+            "
+            yarn lint:json:fix
+          }
+          repair_allow_scripts
           # The agent sometimes leaves the lockfile un-deduped; the churn guard below still flags packages dedupe moved.
-          yarn dedupe --check || (yarn dedupe --mode=skip-build && yarn dedupe --check)
+          # Dedupe moves packages, which stales the allowScripts paths, so they are repaired again afterwards.
+          if ! yarn dedupe --check; then
+            yarn dedupe --mode=skip-build
+            repair_allow_scripts
+            yarn dedupe --check
+          fi
+          yarn install --immutable --mode=skip-build
 
       # Content, where the path gate above only looks at names. The publish job runs the same check.
       - name: Check what the changes say
