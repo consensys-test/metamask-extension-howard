@@ -17,17 +17,17 @@ Prepares a draft pull request that fixes the advisories in the open "Yarn Audit:
 
 ## Files
 
-| Path                                                                        | Purpose                                                           |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `.github/workflows/audit-autofix.yml`                                       | Triage and fix job, then the publish job (push, PR, Slack reply)  |
-| `.github/workflows/audit-repair.yml`                                        | Repair loop and the status comment                                |
-| `MetaMask/github-tools` `.github/actions/claude-sandbox-setup`              | Installs Claude Code, its sandbox and the gateway key file        |
-| `MetaMask/github-tools` `.github/actions/claude-sandbox-run`                | Runs one prompt in the sandbox; shared by the fix and the repair  |
-| `.github/scripts/audit-autofix/prompt.md`                                   | Agent prompt for the fix                                          |
-| `.github/scripts/audit-autofix/repair-prompt.md`                            | Agent prompt for a repair                                         |
-| `MetaMask/github-tools` `.github/scripts/audit-autofix`                     | Selection, checks, PR body, repair planner, status comment, Slack |
-| `.github/scripts/audit-autofix/tooling-smoke.mts`, `lavamoat-apply-ci-diff.mts` | The checks that only make sense in this repository           |
-| `.github/scripts/yarn-audit-*.mts`, `.github/scripts/shared/audit-*.mts`    | The audit and its Slack post, which start the autofix             |
+| Path                                                                            | Purpose                                                           |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `.github/workflows/audit-autofix.yml`                                           | Triage and fix job, then the publish job (push, PR, Slack reply)  |
+| `.github/workflows/audit-repair.yml`                                            | Repair loop and the status comment                                |
+| `MetaMask/github-tools` `.github/actions/claude-sandbox-setup`                  | Installs Claude Code, its sandbox and the gateway key file        |
+| `MetaMask/github-tools` `.github/actions/claude-sandbox-run`                    | Runs one prompt in the sandbox; shared by the fix and the repair  |
+| `.github/scripts/audit-autofix/prompt.md`                                       | Agent prompt for the fix                                          |
+| `.github/scripts/audit-autofix/repair-prompt.md`                                | Agent prompt for a repair                                         |
+| `MetaMask/github-tools` `.github/scripts/audit-autofix`                         | Selection, checks, PR body, repair planner, status comment, Slack |
+| `.github/scripts/audit-autofix/tooling-smoke.mts`, `lavamoat-apply-ci-diff.mts` | The checks that only make sense in this repository                |
+| `.github/scripts/yarn-audit-*.mts`, `.github/scripts/shared/audit-*.mts`        | The audit and its Slack post, which start the autofix             |
 
 ## Secrets and variables
 
