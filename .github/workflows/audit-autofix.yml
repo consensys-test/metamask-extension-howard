@@ -26,7 +26,7 @@ on:
         type: string
   # Daily sweep for issues that arrived while another autofix PR was open. Runs after the overnight Main.
   schedule:
-    - cron: '0 8 * * *'
+    - cron: '*/5 * * * *'
   # TEMPORARY (push trigger 1/3): test runs on a trigger-ci branch (always dry-run). Delete this
   # `push` block once the workflow is on main and has run once with workflow_dispatch.
   push:
