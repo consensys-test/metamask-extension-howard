@@ -856,7 +856,6 @@
   "lavamoat": {
     "allowScripts": {
       "$root$": true,
-      "stale-probe-package>ghost-dependency#9.9.9": false,
       "@lavamoat/lavadome-react>@lavamoat/preinstall-always-fail#2.0.0": false,
       "@google/genai>protobufjs": false,
       "@trezor/connect-web>@trezor/connect>@trezor/transport>usb": false,
