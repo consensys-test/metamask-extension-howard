@@ -18164,6 +18164,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/xmldom@npm:^0":
+  version: 0.1.34
+  resolution: "@types/xmldom@npm:0.1.34"
+  checksum: 10/601ef9156acf51c945cbaec443ab894a2ce3e1727f6bcfbfb589359d2f7af205eddc2931ae7797d3de28e259b18049a338e6f733d39cc1a0133355cc096d0ad0
+  languageName: node
+  linkType: hard
+
 "@types/yargs-parser@npm:*, @types/yargs-parser@npm:^21.0.3":
   version: 21.0.3
   resolution: "@types/yargs-parser@npm:21.0.3"
@@ -34079,6 +34086,7 @@ __metadata:
     "@types/webextension-polyfill": "npm:^0.12.5"
     "@types/ws": "npm:^8.5.10"
     "@types/xml2js": "npm:^0"
+    "@types/xmldom": "npm:^0"
     "@types/yargs": "npm:^17.0.32"
     "@types/yargs-parser": "npm:^21.0.3"
     "@types/yazl": "npm:^3.3.0"
@@ -34279,6 +34287,7 @@ __metadata:
     webpack-dev-server: "npm:^5.2.6"
     ws: "npm:^8.21.0"
     xml2js: "npm:^0.6.2"
+    xmldom: "npm:0.1.19"
     yaml: "npm:^2.4.1"
     yargs: "npm:^17.7.2"
     yargs-parser: "npm:^21.1.1"
@@ -46669,6 +46678,13 @@ __metadata:
   version: 2.2.0
   resolution: "xmlchars@npm:2.2.0"
   checksum: 10/4ad5924974efd004a47cce6acf5c0269aee0e62f9a805a426db3337af7bcbd331099df174b024ace4fb18971b8a56de386d2e73a1c4b020e3abd63a4a9b917f1
+  languageName: node
+  linkType: hard
+
+"xmldom@npm:0.1.19":
+  version: 0.1.19
+  resolution: "xmldom@npm:0.1.19"
+  checksum: 10/8a0c8f536c21ba4b0fd2a4ac33189838d913778bdbc7734e4ee686d276e0dd62aa82e13ccf601214e9f560daeb2fa1ca6e79d367bb3561de998d6badf60bdaa5
   languageName: node
   linkType: hard
 
