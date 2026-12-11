@@ -37,6 +37,10 @@ env:
   # TEMPORARY (github-tools ref 1/1): the audit scripts and actions come from this branch of
   # MetaMask/github-tools. Replace it with the v1 tag once they are merged there.
   TOOLS_REF: audit-autofix
+  # The repository-specific values the github-tools audit scripts read.
+  AUDIT_CANONICAL_REPO: MetaMask/metamask-extension
+  AUDIT_ISSUE_TITLE_PREFIX: 'Yarn Audit: new or newly blocking advisories on main'
+  AUDIT_SLACK_GROUP: metamask-extension-platform
   REPAIR_CAP: '3'
   DRY_RUN: ${{ inputs.dry-run && 'true' || 'false' }}
 
