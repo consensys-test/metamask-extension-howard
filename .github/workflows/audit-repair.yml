@@ -36,7 +36,7 @@ env:
   WORK_DIR: .tmp/audit-repair
   # TEMPORARY (github-tools ref 1/1): the audit scripts and actions come from the last branch of the
   # stacked MetaMask/github-tools PRs. Replace it with the v1 tag once they are merged and tagged.
-  TOOLS_REF: audit-autofix-4
+  TOOLS_REF: audit-autofix-review
   # The repository-specific values the github-tools audit scripts read.
   AUDIT_CANONICAL_REPO: MetaMask/metamask-extension
   AUDIT_ISSUE_TITLE_PREFIX: 'Yarn Audit: new or newly blocking advisories on main'
@@ -524,7 +524,8 @@ jobs:
         working-directory: tree
         env:
           # A push with the default token would not start CI again, so this needs the exchanged token.
-          GH_TOKEN: ${{ steps.token.outputs.token }}
+          # TEMPORARY (fork test 2/2): fork runs have no token exchange, so a PAT pushes. Not for upstream.
+          GH_TOKEN: ${{ steps.token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
           HEAD_BRANCH: ${{ needs.repair.outputs.head-branch }}
           RUN_ID: ${{ needs.repair.outputs.run-id }}
           STEPS: ${{ needs.repair.outputs.steps }}
