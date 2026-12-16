@@ -1,0 +1,23 @@
+name: Tmp file audit issue
+on:
+  push:
+    branches: [tmp-file-issue]
+permissions:
+  issues: write
+jobs:
+  file:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > body.md <<'BODY'
+          **1** new or newly blocking advisory detected on push to `main`.
+
+          ## Tracked
+
+          - **@hono/node-server** (moderate, dev) — @hono/node-server: `serveStatic` decodes the request path a second time, leading to bypass of middleware on static paths
+            https://github.com/advisories/GHSA-rmxm-3fg6-px4f
+          BODY
+          sed -i 's/^          //' body.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Yarn Audit: new or newly blocking advisories on main (tmp0000001)" --body-file body.md
