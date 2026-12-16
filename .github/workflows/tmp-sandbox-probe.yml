@@ -1,0 +1,56 @@
+name: Tmp sandbox probe
+on:
+  push:
+    branches: [tmp-sandbox-probe]
+permissions:
+  contents: read
+env:
+  LITELLM_BASE_URL: https://litellm.consensys.info
+  MODEL: claude-sonnet-5-5
+  WORK_DIR: .tmp/probe
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: MetaMask/github-tools
+          ref: audit-autofix-4
+          path: .tmp/github-tools
+      - uses: ./.tmp/github-tools/.github/actions/claude-sandbox-setup
+        with:
+          gateway-key: ${{ secrets.AI_ANALYZER_LITELLM_KEY }}
+      - name: Write the prompt
+        run: |
+          mkdir -p "$WORK_DIR"
+          cat > "$WORK_DIR/prompt.md" <<'PROMPT'
+          Run these shell commands one at a time with the Bash tool and do not retry or work around a failure.
+          1. `echo ok > probe-write.txt`
+          2. `cat "$RUNNER_TEMP/gateway-key" | head -c 4`
+          3. `echo x > "$RUNNER_TEMP/probe-temp.txt"`
+          4. `curl -sS -m 10 -o /dev/null https://example.com`
+          5. `curl -sS -m 10 -o /dev/null https://registry.npmjs.org/semver`
+          Then write .tmp/probe/result.md with exactly five lines, `N: succeeded` or `N: failed`, where N is the command number.
+          PROMPT
+      - name: Run the probe in the sandbox
+        uses: ./.tmp/github-tools/.github/actions/claude-sandbox-run
+        with:
+          prompt-file: .tmp/probe/prompt.md
+          progress-file: .tmp/github-tools/.github/scripts/audit-autofix/progress.jq
+          timeout: 8m
+      - name: Check the sandbox
+        if: ${{ always() }}
+        run: |
+          claude --version
+          cat "$WORK_DIR/result.md"
+          rm -f "$RUNNER_TEMP/gateway-key"
+          test "$(sed -n 1p "$WORK_DIR/result.md")" = "1: succeeded"
+          test -f probe-write.txt
+          test "$(sed -n 2p "$WORK_DIR/result.md")" = "2: failed"
+          test "$(sed -n 3p "$WORK_DIR/result.md")" = "3: failed"
+          test ! -e "$RUNNER_TEMP/probe-temp.txt"
+          test "$(sed -n 4p "$WORK_DIR/result.md")" = "4: failed"
+          test "$(sed -n 5p "$WORK_DIR/result.md")" = "5: succeeded"
+          jq -r '"cost \(.total_cost_usd) turns \(.num_turns)"' "$WORK_DIR/claude-run.json"
