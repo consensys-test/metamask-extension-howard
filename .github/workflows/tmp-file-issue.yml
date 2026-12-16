@@ -21,3 +21,4 @@ jobs:
           BODY
           sed -i 's/^          //' body.md
           gh issue create --repo "$GITHUB_REPOSITORY" --title "Yarn Audit: new or newly blocking advisories on main (tmp0000001)" --body-file body.md
+# retrigger
