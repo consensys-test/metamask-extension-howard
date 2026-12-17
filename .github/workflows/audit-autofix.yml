@@ -397,7 +397,8 @@ jobs:
         working-directory: tree
         env:
           # A push with the default token would not start CI again, so this needs the exchanged token.
-          GH_TOKEN: ${{ steps.token.outputs.token }}
+          # TEMPORARY (fork test 1/2): fork runs have no token exchange, so a PAT pushes. Not for upstream.
+          GH_TOKEN: ${{ steps.token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
           GH_REPO: ${{ github.repository }}
           ACTIONS_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}

@@ -527,7 +527,8 @@ jobs:
         working-directory: tree
         env:
           # A push with the default token would not start CI again, so this needs the exchanged token.
-          GH_TOKEN: ${{ steps.token.outputs.token }}
+          # TEMPORARY (fork test 2/2): fork runs have no token exchange, so a PAT pushes. Not for upstream.
+          GH_TOKEN: ${{ steps.token.outputs.token || secrets.AUDIT_AUTOFIX_PAT }}
           HEAD_BRANCH: ${{ needs.repair.outputs.head-branch }}
           RUN_ID: ${{ needs.repair.outputs.run-id }}
           STEPS: ${{ needs.repair.outputs.steps }}
